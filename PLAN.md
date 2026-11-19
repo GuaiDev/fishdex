@@ -466,3 +466,4 @@ Run on the hosted app from a phone on cellular, with a fresh invite code. Record
 | 2026-12-08 | P5.1 | done | branch `fm/fishdex-beta-p5-attributions`; `GET /attributions` in `src/services/attributions.py`, observer credit on card record lines, `app/js/attributions.js` |
 | 2026-12-08 | P6.1 | done | branch `fm/fishdex-beta-p6-feedback`; authenticated feedback, unread dashboard section and shared header form; 51 focused Python tests and 13 JS tests pass; PR pending no-mistakes validation; browser target unavailable |
 | 2026-11-25 | P3.1 | in progress | branch `fm/fishdex-beta-p3-log`; screen, submit, timer and photo built; hosted-phone acceptance not yet run |
+| 2026-11-19 | P0.5, P0.6 | done | branch `fm/fishdex-beta-p0-record`; PR link added at ship |
