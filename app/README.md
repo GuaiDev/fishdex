@@ -6,11 +6,11 @@ One app on top of the FishDex API, in the Lavish look. Plain files, no build ste
 |---|---|
 | Map | Live. Rivers and spots from `/map/sections` and `/map/spots`, a tap opens `/map/spots/{id}`. Real Leaflet map on OpenStreetMap tiles. |
 | Coach | Live. Talks to `POST /chat` (the `src/agent` coach). |
-| Field guide | Mockup, plus a live strip of the species on record near the picked place. |
+| Dex | Live collection from `/fishdex`: confirmed catches, owner photos, illustrations, family silhouettes and personal bests. Keeps the nearby species strip. |
 | Anglers, Theme | Unchanged Lavish mockups, sample data. Connected later. |
 
 What you pick on the map (a spot or a river) is shared state: it shows in the header, rides along as
-context on every coach question, and drives the field guide strip.
+context on every coach question, and drives the nearby species strip.
 
 ## Run it
 
