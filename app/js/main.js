@@ -7,6 +7,7 @@ import { initMap } from './map.js';
 import { initChat } from './chat.js';
 import { initGuide } from './guide.js';
 import { initAttributions } from './attributions.js';
+import { initAccount } from './account.js';
 import { renderQuestions } from './onboard.js';
 import { initTrips } from './trips.js';
 import { initFeedback } from './feedback.js';
@@ -21,6 +22,8 @@ const SCREENS = [
   { id: 'theme', label: 'Theme', icon: 'M12 3a9 9 0 1 0 0 18c1.7 0 2-1.2 1.3-2.2-.8-1.2-.1-2.8 1.4-2.8H17a4 4 0 0 0 4-4c0-5-4-9-9-9z', sample: '../design/lavish/theme-rebuild.html' },
 ];
 
+SCREENS.push({ id: 'account', label: 'Account', headerOnly: true });
+
 const $ = (id) => document.getElementById(id);
 const panes = {};
 
@@ -34,8 +37,8 @@ function buildDemoBanner() {
 function buildNav() {
   const seg = $('seg'), tabs = $('tabs'), stage = $('stage');
   for (const s of SCREENS) {
-    if (!s.hidden) {
-      const link = (cls) => h('a', { href: `#/${s.id}`, 'data-id': s.id, class: cls }, s.label);
+    const link = (cls) => h('a', { href: `#/${s.id}`, 'data-id': s.id, class: cls }, s.label);
+    if (!s.hidden && !s.headerOnly) {
       seg.append(link());
       tabs.append(h('a', { href: `#/${s.id}`, 'data-id': s.id },
         (() => { const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -172,7 +175,7 @@ function setUser(u) {
       h('i', { class: 'live' }), 'Demo · Sign in'));
     return;
   }
-  el.append(h('button', { type: 'button', title: 'Connection settings', onclick: () => showConnect() },
+  el.append(h('button', { type: 'button', title: 'Account', 'aria-label': 'Account', onclick: () => goto('account') },
     h('i', { class: 'live' }), u ? (u.display_name || u.username) : 'Not connected'));
 }
 
@@ -186,9 +189,16 @@ async function start() {
     initTrips(panes.trips);
     initGuide(panes.guide, { goto });
     initAttributions(panes.attributions);
+    initAccount(panes.account, { connect: endSession });
     route();
   }
   mapApi.reboot();
+}
+
+function endSession(message) {
+  store.set({ place: null, chat: { session: null, turns: [] } });
+  setUser(null);
+  showConnect(message);
 }
 
 async function init() {
@@ -199,7 +209,7 @@ async function init() {
   store.subscribe(drawPlaceChip);
   drawPlaceChip();
   window.addEventListener('hashchange', route);
-  api.onAuthNeeded((msg) => showConnect(msg || 'Please sign in again.'));
+  api.onAuthNeeded((msg) => endSession(msg || 'Please sign in again.'));
   setUser(null);
   if (linkToken) showConnect('', linkToken);
   if (api.isDemo()) { setUser(null); start(); return; }

@@ -92,7 +92,10 @@ async function request(path, { method = 'GET', body, signal, token, base } = {})
       detail = typeof j.detail === 'string' ? j.detail : (j.detail && j.detail.message) || JSON.stringify(j.detail || j);
     } catch (e) { /* not JSON */ }
     // A sign-in attempt passes its own token and handles its own 401.
-    if (res.status === 401 && token === undefined) authListeners.forEach((fn) => fn(detail));
+    if (res.status === 401 && token === undefined && useToken === conn.token && useBase === conn.base) {
+      forgetToken();
+      authListeners.forEach((fn) => fn(detail));
+    }
     throw new ApiError(res.status, detail);
   }
   return res.json();
@@ -142,3 +145,10 @@ export const chat = (message, history, sessionId) =>
 
 export const sendFeedback = (text, page, requestId = null) =>
   request('/feedback', { method: 'POST', body: { text, page, request_id: requestId } });
+
+export const logout = () => request('/auth/logout', { method: 'POST' });
+export const profile = () => request('/profile');
+export const setDeclaredStyle = (key, value) => request(`/profile/declared/${encodeURIComponent(key)}`, {
+  method: 'PUT', body: { value, override: true },
+});
+export const clearDeclaredStyle = (key) => request(`/profile/declared/${encodeURIComponent(key)}`, { method: 'DELETE' });
