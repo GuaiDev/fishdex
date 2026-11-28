@@ -10,10 +10,26 @@ import os
 DEFAULT_JURISDICTION_ENV = "FISHDEX_DEFAULT_JURISDICTION"
 DEMO_CENTER_ENV = "FISHDEX_DEMO_CENTER"
 DEFAULT_REGION_NAME_ENV = "FISHDEX_DEFAULT_REGION_NAME"
+MEMORY_BUDGET_ENV = "MEMORY_BUDGET_MB"
 
 _FALLBACK_JURISDICTION = "CA-ON"
 _FALLBACK_CENTER = (-79.7, 43.45)  # (lon, lat)
 _FALLBACK_REGION_NAME = "Southern Ontario"
+_FALLBACK_MEMORY_BUDGET_MB = 1500
+
+
+def memory_budget_mb() -> int:
+    """RSS budget for map builds. Env: ``MEMORY_BUDGET_MB``."""
+    raw = os.environ.get(MEMORY_BUDGET_ENV, "").strip()
+    if not raw:
+        return _FALLBACK_MEMORY_BUDGET_MB
+    try:
+        budget = int(raw)
+    except ValueError as exc:
+        raise ValueError(f"{MEMORY_BUDGET_ENV} must be a positive integer") from exc
+    if budget <= 0:
+        raise ValueError(f"{MEMORY_BUDGET_ENV} must be a positive integer")
+    return budget
 
 
 def default_jurisdiction() -> str:
