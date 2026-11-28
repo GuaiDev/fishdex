@@ -70,18 +70,32 @@ compute-untapped:
 # Explore map, Level 1: named fishing stretches from data/curation/. Fetches the
 # OHN network for the curation file's build area (cached 30 days), so the first
 # run needs the network; later runs are offline until the cache expires.
-# Level 2 anchors (confluences, dams, lake mouths, access points) are rebuilt as
-# the second half of build-stretches, because rebuilding stretches clears them.
-# build-anchors redoes only that half, e.g. to refresh OpenStreetMap data.
+# Level 2 anchors (confluences, dams, lake mouths, access points) and spots are
+# rebuilt by build-stretches, because rebuilding stretches clears them.
+# build-anchors refreshes anchors and then spots, e.g. after OpenStreetMap data.
+# These long map builds are capped when systemd-run is available. Override the
+# default limit with BUILD_MEM_MAX, e.g. `make build-stretches BUILD_MEM_MAX=6G`.
+BUILD_MEM_MAX ?= 4G
+
+define with_build_memory_cap
+if command -v systemd-run >/dev/null 2>&1; then \
+	systemd-run --user --scope -p MemoryMax=$(BUILD_MEM_MAX) -p MemorySwapMax=0 -- $(1); \
+else \
+	$(1); \
+fi
+endef
+comma := ,
+
 build-stretches:
-	uv run python -m src.cli.main build-stretches
+	$(call with_build_memory_cap,uv run python -m src.cli.main build-stretches)
 
 build-anchors:
-	uv run python -m src.cli.main build-anchors
+	$(call with_build_memory_cap,uv run python -c "from pathlib import Path; from src.cli.main import get_db$(comma) _print_anchor_report; from src.services.stretch_anchors import build_anchors; _print_anchor_report(build_anchors(get_db()$(comma) Path('data/curation/stretches_ca_on.toml')))")
+	$(call with_build_memory_cap,uv run python -m src.cli.main build-spots)
 
-# Spots are derived from the stored anchors; build-anchors already runs this at the end.
+# Spots are derived from the stored anchors; build-anchors runs them in a separate process.
 build-spots:
-	uv run python -m src.cli.main build-spots
+	$(call with_build_memory_cap,uv run python -m src.cli.main build-spots)
 
 export-map:
 	uv run python -m src.cli.export_map
