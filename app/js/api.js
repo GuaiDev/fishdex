@@ -153,7 +153,6 @@ export const setDeclaredStyle = (key, value) => request(`/profile/declared/${enc
   method: 'PUT', body: { value, override: true },
 });
 export const clearDeclaredStyle = (key) => request(`/profile/declared/${encodeURIComponent(key)}`, { method: 'DELETE' });
-
 // Collection and owner-only catch images. Tokens stay in headers, never image URLs.
 export const fishdex = () => request('/fishdex');
 
