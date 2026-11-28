@@ -1,0 +1,20 @@
+.trips { overflow-y:auto; padding:20px; }
+.trips-content { width:100%; max-width:680px; margin:0 auto; overflow-wrap:anywhere; }
+.trips-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.trips .btn { min-height:44px; min-width:44px; }
+.trip-list { list-style:none; padding:0; margin:0; display:grid; gap:12px; }
+.trip-card { display:block; width:100%; text-align:left; padding:16px; border:1px solid var(--line2); border-radius:16px; background:var(--sheet); }
+.trip-card span { display:block; }
+.trip-card .trip-title { font-weight:600; }
+.trip-block { padding:16px 0; border-bottom:1px solid var(--line); }
+.trip-block h3 { margin-bottom:10px; }
+.trip-block ul { padding-left:20px; }
+.trip-block li { margin-bottom:8px; }
+.trip-block dl { margin:0; }
+.trip-block dt { color:var(--ink2); font-size:13px; }
+.trip-block dd { margin:0 0 8px; white-space:pre-wrap; }
+.trip-text { white-space:pre-wrap; }
+.trip-ratings { display:flex; flex-wrap:wrap; gap:8px; }
+.trip-ratings [aria-pressed="true"] { background:var(--accent); color:var(--sheet); }
+.trip-rating-status { margin:8px 0 0; }
+@media (max-width:760px) { .trips { padding:16px; } }

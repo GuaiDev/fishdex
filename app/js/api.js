@@ -100,6 +100,11 @@ async function request(path, { method = 'GET', body, signal, token, base } = {})
 
 export const me = (override) => request('/auth/me', override);
 
+export const sessions = () => request('/sessions');
+export const pinLabels = () => request('/pins/labels');
+export const rateSession = (id, rating) =>
+  request(`/sessions/${encodeURIComponent(id)}`, { method: 'PATCH', body: { rating } });
+
 export const onboardingQuestions = (base) => request('/onboarding/questions', { base, token: '' });
 
 // An account is made from an invite code, a username and an answer to every onboarding question.
