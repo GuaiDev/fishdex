@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 from shapely import wkb
 
+import src.storage.database as database
 from src.models.hydro_segment import HydroSegmentRecord
 from src.services.hydro_nodes import encode_node
 from src.storage.database import ensure_schema
@@ -102,6 +103,46 @@ def test_works_for_another_jurisdiction():
 
 
 # --- table -------------------------------------------------------------------
+
+
+@pytest.mark.raw_db
+def test_schema_created_on_empty_database(tmp_path):
+    db = database.get_db(tmp_path / "new.db")
+    assert db.table_names() == []
+    ensure_schema(db)
+    _put(db, _rec())
+    assert _in_box(db, -79.6, -79.3, 43.4, 43.7) == {1}
+    assert database.pending_migrations(db) == []
+
+
+@pytest.mark.raw_db
+def test_hydro_migration_preserves_existing_database(tmp_path, monkeypatch):
+    db = database.get_db(tmp_path / "existing.db")
+    # Build the actual schema from immediately before the additive hydro step.
+    with monkeypatch.context() as mp:
+        mp.setattr(database, "MIGRATIONS", database.MIGRATIONS[:26])
+        database.migrate(db)
+    assert "hydro_segments" not in db.table_names()
+    db.execute("INSERT INTO sessions (user_id, date) VALUES (1, '2026-05-01')")
+    existing_schema = db.execute(
+        "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name"
+    ).fetchall()
+    existing_sessions = db.execute("SELECT * FROM sessions").fetchall()
+    # Isolate the hydro step so preservation checks don't include later migrations.
+    with monkeypatch.context() as mp:
+        mp.setattr(database, "MIGRATIONS", database.MIGRATIONS[:27])
+        assert [m.name for m in database.migrate(db)] == ["hydro_segments"]
+        assert database.migrate(db) == []
+    current_schema = db.execute(
+        "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY name"
+    ).fetchall()
+    assert set(existing_schema) <= set(current_schema)
+    assert db.execute("SELECT * FROM sessions").fetchall() == existing_sessions
+    assert db.execute("SELECT name FROM schema_migrations WHERE version = 27").fetchone() == (
+        "hydro_segments",
+    )
+    _put(db, _rec())
+    assert _in_box(db, -79.6, -79.3, 43.4, 43.7) == {1}
 
 
 def test_schema_is_idempotent(db):
