@@ -70,7 +70,7 @@ export function cleanToken(t) {
 const authListeners = new Set();
 export const onAuthNeeded = (fn) => authListeners.add(fn);
 
-async function request(path, { method = 'GET', body, signal, token, base } = {}) {
+async function request(path, { method = 'GET', body, signal, token, base, blob = false } = {}) {
   const useBase = base || conn.base;
   const useToken = token !== undefined ? token : conn.token;
   const headers = {};
@@ -98,7 +98,7 @@ async function request(path, { method = 'GET', body, signal, token, base } = {})
     }
     throw new ApiError(res.status, detail);
   }
-  return res.json();
+  return blob ? res.blob() : res.json();
 }
 
 export const me = (override) => request('/auth/me', override);
@@ -152,3 +152,16 @@ export const setDeclaredStyle = (key, value) => request(`/profile/declared/${enc
   method: 'PUT', body: { value, override: true },
 });
 export const clearDeclaredStyle = (key) => request(`/profile/declared/${encodeURIComponent(key)}`, { method: 'DELETE' });
+
+// Collection and owner-only catch images. Tokens stay in headers, never image URLs.
+export const fishdex = () => request('/fishdex');
+
+export function photo(path) {
+  if (!/^\/photos\/[A-Za-z0-9_.-]+$/.test(path)) throw new Error('Invalid catch photo path.');
+  return request(path, { blob: true });
+}
+
+export function speciesImage(path) {
+  if (!/^\/static\/species\/[A-Za-z0-9_.-]+$/.test(path)) return null;
+  return conn.base + path;
+}
