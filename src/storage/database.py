@@ -2227,6 +2227,25 @@ def migrate_hash_session_tokens(db: Database) -> None:
         )
 
 
+def migrate_exposures(db: Database) -> None:
+    """Create the append-only record of places shown to each signed-in user."""
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS exposures (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            kind TEXT NOT NULL,
+            item_ids TEXT NOT NULL,
+            ranks TEXT NOT NULL,
+            shown_at TEXT NOT NULL DEFAULT (datetime('now')),
+            request_id TEXT
+        )
+    """)
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_exposures_user_shown ON exposures(user_id, shown_at)"
+    )
+    db.conn.commit()
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline_schema", _create_baseline_schema),
     Migration(2, "catches_species_confirmation", migrate_catches_species_confirmation),
@@ -2266,6 +2285,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(32, "trip_owners_and_shared_insights", migrate_trip_owners_and_shared_insights),
     Migration(33, "questionnaire_answers", migrate_questionnaire_answers),
     Migration(34, "hash_session_tokens", migrate_hash_session_tokens),
+    Migration(35, "exposures", migrate_exposures),
 )
 
 assert [m.version for m in MIGRATIONS] == list(range(1, len(MIGRATIONS) + 1))

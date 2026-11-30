@@ -5,6 +5,7 @@ matter most: every row of every sort states a reason, only the match sort looks
 up conditions, and nothing another angler logs can move or reword a row.
 """
 
+import json
 from datetime import date, timedelta
 
 import pytest
@@ -76,6 +77,13 @@ def test_every_row_of_every_sort_states_a_reason_and_a_rank(alice, world, canned
 def test_the_default_sort_is_the_match(alice, world, canned):
     body = alice.get("/pins/today").json()
     assert body["sort"] == "match"
+    exposures = alice.db.execute(
+        "SELECT item_ids, ranks, request_id FROM exposures WHERE user_id = ?", [alice.id]
+    ).fetchall()
+    assert len(exposures) == 1
+    assert len(json.loads(exposures[0][0])) == 5
+    assert json.loads(exposures[0][1]) == [1, 2, 3, 4, 5]
+    assert exposures[0][2]
 
 
 # -- match ------------------------------------------------------------------------

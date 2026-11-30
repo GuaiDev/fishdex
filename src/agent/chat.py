@@ -1,6 +1,7 @@
 """Interactive chat loop using the Anthropic SDK + rich for terminal I/O."""
 
 import logging
+import re
 from typing import Any
 
 from anthropic import APIError
@@ -85,7 +86,12 @@ def _summarize_history(
 
 
 def _run_full_pipeline(
-    messages: list[dict], session_id: str, mode: str = "synthesis", *, user_id: int
+    messages: list[dict],
+    session_id: str,
+    mode: str = "synthesis",
+    *,
+    user_id: int,
+    request_id: str | None = None,
 ) -> dict:
     """Non-streaming agentic loop. The synthesis path and fallback for all modes."""
     try:
@@ -163,7 +169,7 @@ def _run_full_pipeline(
         tool_results: list[dict] = []
         for block in tool_use_blocks:
             tool_calls_made.append(block.name)
-            result = _execute_tool(block.name, block.input, user_id=user_id)
+            result = _execute_tool(block.name, block.input, user_id=user_id, request_id=request_id)
             tool_results.append({"type": "tool_result", "tool_use_id": block.id, "content": result})
             try:
                 import json as _json
@@ -190,10 +196,13 @@ def run_chat_api(
     routing_enabled: bool = True,
     *,
     user_id: int,
+    request_id: str | None = None,
 ) -> dict:
     """Resolve ownership before any routing, model calls or transcript writes."""
     session_id = start_session(get_db(), session_id, user_id=user_id)
-    result = _run_chat_api(messages, session_id, routing_enabled, user_id=user_id)
+    result = _run_chat_api(
+        messages, session_id, routing_enabled, user_id=user_id, request_id=request_id
+    )
     result["session_id"] = session_id
     return result
 
@@ -204,6 +213,7 @@ def _run_chat_api(
     routing_enabled: bool = True,
     *,
     user_id: int,
+    request_id: str | None = None,
 ) -> dict:
     """Routed entry point. Classifies the latest user message and dispatches to the
     cheapest capable path. Falls back to the full pipeline on synthesis or any uncertainty.
@@ -216,7 +226,12 @@ def _run_chat_api(
             break
 
     if not routing_enabled or latest_user is None:
-        return _run_full_pipeline(messages, session_id, user_id=user_id)
+        return _run_full_pipeline(
+            messages,
+            session_id,
+            user_id=user_id,
+            **({"request_id": request_id} if request_id is not None else {}),
+        )
 
     from src.agent.router import classify_message, handle_reflex
 
@@ -258,7 +273,13 @@ def _run_chat_api(
         }
 
     if mode == "memory":
-        return _run_full_pipeline(messages, session_id, mode="memory", user_id=user_id)
+        return _run_full_pipeline(
+            messages,
+            session_id,
+            mode="memory",
+            user_id=user_id,
+            **({"request_id": request_id} if request_id is not None else {}),
+        )
 
     # synthesis mode — check cache first
     if mode == "synthesis":
@@ -329,7 +350,13 @@ def _run_chat_api(
                 }
 
         # Cache miss (or no location) — run full pipeline
-        result = _run_full_pipeline(messages, session_id, mode="synthesis", user_id=user_id)
+        result = _run_full_pipeline(
+            messages,
+            session_id,
+            mode="synthesis",
+            user_id=user_id,
+            **({"request_id": request_id} if request_id is not None else {}),
+        )
 
         # Store result in cache if we have a location — never cache time-forward responses
         has_location = lat is not None or location_name is not None
@@ -350,7 +377,13 @@ def _run_chat_api(
         return result
 
     # Fallback — full pipeline
-    return _run_full_pipeline(messages, session_id, mode=mode, user_id=user_id)
+    return _run_full_pipeline(
+        messages,
+        session_id,
+        mode=mode,
+        user_id=user_id,
+        **({"request_id": request_id} if request_id is not None else {}),
+    )
 
 
 def run_chat(*, user_id: int) -> None:
@@ -612,9 +645,69 @@ def _normalize_block(b: Any) -> dict:
     return {"type": b.type}
 
 
-def _execute_tool(name: str, inputs: dict, *, user_id: int) -> str:
+def _execute_tool(name: str, inputs: dict, *, user_id: int, request_id: str | None = None) -> str:
     """Kept as a name because callers and tests import it; the work moved out."""
-    return execute_tool(name, inputs, user_id=user_id)
+    result = execute_tool(name, inputs, user_id=user_id)
+    # Tool renderers may mention curated spot IDs; record only IDs that actually
+    # resolve to a spot row, so ordinary place names are never guessed as IDs.
+    ids = list(
+        dict.fromkeys(
+            re.findall(
+                r"\b(?:river_mouth|creek_junction|below_dam|public_fishing|quiet_water):[A-Za-z0-9_-]+",
+                result,
+            )
+        )
+    )
+    if ids:
+        from src.storage.database import get_db
+        from src.storage.exposures import record_exposure
+
+        db = get_db()
+        found = {
+            r[0]
+            for r in db.execute(
+                f"SELECT spot_id FROM spots WHERE spot_id IN ({','.join('?' for _ in ids)})", ids
+            ).fetchall()
+        }
+        shown = [spot_id for spot_id in ids if spot_id in found]
+        record_exposure(
+            db, user_id, "chat_curated_spots", shown, list(range(1, len(shown) + 1)), request_id
+        )
+    if name == "explore_water":
+        from src.storage.database import get_db
+        from src.storage.exposures import record_exposure
+
+        db = get_db()
+        coords = re.findall(r"\((-?\d+\.\d+),\s*(-?\d+\.\d+)\)", result)
+        segment_ids = []
+        for lat, lng in coords:
+            rows = db.execute(
+                "SELECT ogf_id FROM stream_segments WHERE centroid_lat BETWEEN ? AND ? "
+                "AND centroid_lng BETWEEN ? AND ? ORDER BY "
+                "(centroid_lat - ?) * (centroid_lat - ?) + "
+                "(centroid_lng - ?) * (centroid_lng - ?) LIMIT 1",
+                [
+                    float(lat) - 0.001,
+                    float(lat) + 0.001,
+                    float(lng) - 0.001,
+                    float(lng) + 0.001,
+                    float(lat),
+                    float(lat),
+                    float(lng),
+                    float(lng),
+                ],
+            ).fetchone()
+            if rows:
+                segment_ids.append(rows[0])
+        record_exposure(
+            db,
+            user_id,
+            "chat_explore",
+            segment_ids,
+            list(range(1, len(segment_ids) + 1)),
+            request_id,
+        )
+    return result
 
 
 def _tools(profile: Any) -> list[dict]:
