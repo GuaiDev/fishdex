@@ -3,6 +3,8 @@
 No model calls; every database is temporary.
 """
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -151,6 +153,16 @@ def test_signed_in_callers_still_get_every_tier():
         "river_mouth:n796000_436000",
         "river_mouth:n797000_437000",
     }
+    rows = (
+        get_db()
+        .execute("SELECT kind, item_ids, ranks, request_id FROM exposures WHERE user_id = 1")
+        .fetchall()
+    )
+    assert len(rows) == 1
+    assert rows[0][0] == "map_spots"
+    assert set(json.loads(rows[0][1])) == _ids(r)
+    assert json.loads(rows[0][2]) == [1, 2, 3]
+    assert rows[0][3]
 
 
 def test_demo_spots_are_limited_to_a_modest_area():

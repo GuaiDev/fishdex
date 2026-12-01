@@ -1729,6 +1729,20 @@ def ingest_trca() -> None:
     console.print(table)
 
 
+@app.command("exposures")
+def exposures(user: str = typer.Option(..., "--user", help="Username to summarize")) -> None:
+    """Print how many surfaced places were later visited within 300 metres."""
+    from src.storage.exposures import exposure_counts
+
+    db = get_db()
+    row = db.execute("SELECT id FROM users WHERE username = ? COLLATE NOCASE", [user]).fetchone()
+    if row is None:
+        console.print(f"[red]Unknown user: {user}[/red]")
+        raise typer.Exit(1)
+    shown, visited = exposure_counts(db, row[0])
+    console.print(f"{user}: {shown} shown, {visited} visited within 300 m")
+
+
 @app.command(name="harvest-ca")
 def harvest_ca() -> None:
     """Probe Conservation Authority portals for publishable fish data.

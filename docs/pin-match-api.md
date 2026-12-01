@@ -70,6 +70,10 @@ The angler's own pins, in the order they pick. `sort` defaults to `match`. `lat`
 where the angler is: **required for `distance`** (`400` without them), optional otherwise, where
 they only fill `distance_km`. Give both or neither (`400`). Out-of-range values are `422`.
 
+A non-empty response appends a `pins_today` exposure for the caller, recording the
+returned pin IDs and ranks with the request ID. Empty responses add no exposure.
+See the [exposure-summary command](../README.md#how-to-run) for inspecting counts.
+
 | sort | order | `reason` says |
 |---|---|---|
 | `match` | similar, then partly, then unlike, then pins that could not be compared, then pins with too few rated trips (by score, then name) | the match headline: "Today looks like your best trips here: 3 of 3 conditions compared are in their range.", or "No match yet: 2 more rated trips here would show one." |

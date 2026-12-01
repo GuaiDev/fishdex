@@ -457,14 +457,16 @@ def tool_schemas(profile: Any) -> list[dict]:
 # ── dispatch ──────────────────────────────────────────────────────────────────
 
 
-def execute_tool(name: str, inputs: dict, *, user_id: int) -> str:
+def execute_tool(name: str, inputs: dict, *, user_id: int, request_id: str | None = None) -> str:
     handler = _HANDLERS.get(name)
     if handler is None:
         return json.dumps({"error": f"Unknown tool: {name}"})
+    if name == "describe_place":
+        return handler(inputs, user_id, request_id=request_id)
     return handler(inputs, user_id)
 
 
-def _describe_place(inputs: dict, user_id: int) -> str:
+def _describe_place(inputs: dict, user_id: int, *, request_id: str | None = None) -> str:
     ctx = describe(
         get_db(),
         query=inputs.get("query"),
@@ -487,7 +489,18 @@ def _describe_place(inputs: dict, user_id: int) -> str:
                 ),
             }
         )
-    return render_place_context(ctx)
+    result = render_place_context(ctx)
+    from src.storage.exposures import record_exposure
+
+    record_exposure(
+        get_db(),
+        user_id,
+        "chat_describe_place",
+        ctx.place.segment_ids,
+        list(range(1, len(ctx.place.segment_ids) + 1)),
+        request_id,
+    )
+    return result
 
 
 def _get_conditions(inputs: dict, user_id: int) -> str:

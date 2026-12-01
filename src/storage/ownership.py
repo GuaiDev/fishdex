@@ -53,6 +53,8 @@ TABLE_OWNERSHIP = {
     **dict.fromkeys(PERSONAL_TABLES, "personal"),
     **dict.fromkeys(CORPUS_TABLES, "corpus"),
     **dict.fromkeys(MAP_TABLES | DERIVED_TABLES, "map"),
+    # Classified separately from the account-deletion table set.
+    "exposures": "personal",
 }
 
 

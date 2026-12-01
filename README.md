@@ -163,6 +163,16 @@ remain in the JSON file, which the CLI profile editor still saves.
 
 Operator account tools (any username): `uv run python -m src.cli.main export-user <username> --out <file>` writes the user's sessions, stops, catches, pins, chat and profile as JSON (file mode 0600). `delete-user <username> [--dry-run]` removes every personal row and the user's photo files; `--dry-run` only reports what would go. Deleting an admin account is allowed.
 
+`uv run fishbot exposures --user <username>` prints shown and visited counts from
+the exposure log, with visits matched within 300 m. Counts are item appearances,
+so showing the same place again counts again. Chat logs resolved `describe_place`
+segment IDs, curated spot IDs found in tool results, and matched `explore_water`
+candidates; unresolved places and empty lists add no row. Map and Today logging
+are described in the [Spots API](docs/spots-api.md#get-mapspots) and
+[Today API](docs/pin-match-api.md#today-get-pinstodaysortmatchdistancelast_visitedfavouriteslatlng).
+There is no exposure UI; matching is implemented in
+[`src/storage/exposures.py`](src/storage/exposures.py).
+
 Requires a `.env` file with:
 
 ```

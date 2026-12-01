@@ -685,7 +685,12 @@ def chat(request: Request, body: dict, user: UserContext = Depends(get_user_cont
 
     _reserve_model_spend(user)
     try:
-        return run_chat_api(messages, session_id=session_id, user_id=user.user_id)
+        return run_chat_api(
+            messages,
+            session_id=session_id,
+            user_id=user.user_id,
+            request_id=getattr(request.state, "request_id", None),
+        )
     except Exception as e:
         raise _internal_error(request, e) from e
 
@@ -1808,6 +1813,7 @@ DECLARED_DEFAULT_WEIGHT = 3.0
 
 @app.get("/map/spots")
 def get_map_spots(
+    request: Request,
     bbox: str | None = None,
     kind: str | None = None,
     tier: int = 2,
@@ -1842,7 +1848,7 @@ def get_map_spots(
             raise HTTPException(status_code=422, detail="new_to_me needs a bbox")
         # Per-user answer: never let a browser or proxy keep it for the next person.
         response.headers["Cache-Control"] = "private, no-store"
-    return spots_geojson(
+    result = spots_geojson(
         get_db(),
         box,
         kinds,
@@ -1853,6 +1859,19 @@ def get_map_spots(
         new_to_me=new_to_me,
         user_id=user.user_id,
     )
+    if not user.is_demo:
+        from src.storage.exposures import record_exposure
+
+        features = result.get("features", [])
+        record_exposure(
+            get_db(),
+            user.user_id,
+            "map_spots",
+            [f["properties"]["spot_id"] for f in features],
+            list(range(1, len(features) + 1)),
+            getattr(request.state, "request_id", None),
+        )
+    return result
 
 
 @app.get("/map/spots/{spot_id}")
@@ -2266,6 +2285,7 @@ def get_pin_labels(user: UserContext = Depends(get_user_context)):
 
 @app.get("/pins/today")
 def get_pins_today(
+    request: Request,
     sort: TodaySort = "match",
     lat: float | None = Query(None, ge=-90, le=90),
     lng: float | None = Query(None, ge=-180, le=180),
@@ -2281,7 +2301,19 @@ def get_pins_today(
     from src.services.pins.today import today_view
 
     try:
-        return today_view(_pin_db(), user.user_id, sort, lat, lng)
+        result = today_view(_pin_db(), user.user_id, sort, lat, lng)
+        from src.storage.exposures import record_exposure
+
+        rows = result.get("rows", [])
+        record_exposure(
+            _pin_db(),
+            user.user_id,
+            "pins_today",
+            [row["pin_id"] for row in rows],
+            [row.get("rank", i) for i, row in enumerate(rows, start=1)],
+            getattr(request.state, "request_id", None),
+        )
+        return result
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
 

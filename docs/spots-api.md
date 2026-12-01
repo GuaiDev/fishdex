@@ -5,9 +5,10 @@ to one place on the water: where a river runs out into a lake, where a creek joi
 river, the water just below a dam, an official fishing spot. The map shows spots, not
 river lines; the river is context ("more spots on this river").
 
-The spots, water-body and section endpoints are read-only GETs, and every endpoint here needs the same
-`Authorization: Bearer <token>` as the other `/map/*` endpoints, except the spots, labels and section reads, which also answer a request with no `Authorization` header as a public demo caller (tier 1 only, a box at most 1° wide, no `new_to_me`, no personal data; off when `FISHBOT_PUBLIC_DEMO=0`). A token that is sent must still be valid. The one exception to read-only is
-the private [weed reports](#weed-reports) the user writes themselves. The older `/map/stretches`,
+The spots, water-body and section endpoints are GETs, and every endpoint here needs the same
+`Authorization: Bearer <token>` as the other `/map/*` endpoints, except the spots, labels and section reads, which also answer a request with no `Authorization` header as a public demo caller (tier 1 only, a box at most 1° wide, no `new_to_me`, no personal data; off when `FISHBOT_PUBLIC_DEMO=0`). A token that is sent must still be valid. Signed-in
+[`GET /map/spots`](#get-mapspots) requests also write exposure history. The private
+[weed reports](#weed-reports) are written by the user. The older `/map/stretches`,
 `/map/stretches/{id}/anchors` and `/map/segments` endpoints are **legacy**: they are served only
 for a UI that no longer exists in this repository, are not part of the spots API, keep their
 old stretch/anchor field names, and are due for removal. The spots UI
@@ -334,6 +335,11 @@ All user-facing strings, in display order (Quiet water last).
 ## `GET /map/spots`
 
 GeoJSON `FeatureCollection` of points, light enough to load for a whole viewport.
+
+For a signed-in caller, a non-empty response appends a `map_spots` exposure with
+the returned spot IDs in response order, 1-based ranks and the request ID. Public
+demo requests and empty responses add no exposure. See the
+[exposure-summary command](../README.md#how-to-run) for inspecting counts.
 
 | Query | Meaning |
 |---|---|
