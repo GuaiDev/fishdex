@@ -457,9 +457,7 @@ def tool_schemas(profile: Any) -> list[dict]:
 # ── dispatch ──────────────────────────────────────────────────────────────────
 
 
-def execute_tool(
-    name: str, inputs: dict, *, user_id: int, request_id: str | None = None
-) -> str:
+def execute_tool(name: str, inputs: dict, *, user_id: int, request_id: str | None = None) -> str:
     handler = _HANDLERS.get(name)
     if handler is None:
         return json.dumps({"error": f"Unknown tool: {name}"})
