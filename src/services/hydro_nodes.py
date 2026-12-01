@@ -9,9 +9,11 @@ the same point encodes to the same number whichever source or tile it came from.
 
     node = ((lon_e5 + 18_000_000) << 25) | (lat_e5 + 9_000_000)
 
-`lon_e5` / `lat_e5` are degrees times 1e5, rounded. The offsets make both parts
-non-negative; latitude needs 25 bits (0..18_000_000 < 2**25) and the longitude
-part sits above it, so the whole value is under 2**51 and fits a signed int64.
+`lon_e5` / `lat_e5` use Python's `round(coord, 5)` before scaling by 1e5 and
+rounding to an integer. This preserves the in-memory network's endpoint identity
+at decimal half-steps. The offsets make both parts non-negative; latitude needs
+25 bits (0..18_000_000 < 2**25) and the longitude part sits above it, so the whole
+value is under 2**51 and fits a signed int64.
 Nothing here is specific to a region: it works on both sides of the equator and
 the antimeridian-free range of -180..180.
 """
