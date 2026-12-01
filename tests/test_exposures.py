@@ -1,5 +1,7 @@
 """Exposure writes and later-stop matching stay scoped to the viewing angler."""
 
+import json
+
 from src.storage.exposures import exposure_counts, exposure_visits, record_exposure
 
 
@@ -63,3 +65,41 @@ def test_chat_explore_tool_result_records_the_named_candidate(db, monkeypatch):
         "SELECT kind, item_ids, ranks, request_id FROM exposures WHERE user_id = 2"
     ).fetchone()
     assert row == ("chat_explore", "[123]", "[1]", "req-123")
+
+
+def test_chat_describe_named_place_records_resolved_segments(db, monkeypatch):
+    import src.agent.chat as chat
+    from src.agent import tools
+    from src.models.context import EmptyReason
+
+    monkeypatch.setattr(tools, "get_db", lambda: db)
+    monkeypatch.setattr(
+        "src.services.context.escalation.escalate_records",
+        lambda **kwargs: ([], EmptyReason.WEB_SEARCH_EMPTY),
+    )
+    db.execute(
+        "INSERT INTO stream_segments(ogf_id, name, centroid_lat, centroid_lng) "
+        "VALUES (123, 'Bronte Creek', 43.5, -79.7)"
+    )
+    result = chat._execute_tool(
+        "describe_place", {"query": "Bronte Creek"}, user_id=2, request_id="req-place"
+    )
+    assert "Bronte Creek" in result
+    row = db.execute(
+        "SELECT kind, item_ids, ranks, request_id FROM exposures WHERE user_id = 2"
+    ).fetchone()
+    assert row == ("chat_describe_place", "[123]", "[1]", "req-place")
+
+    db.execute("UPDATE exposures SET shown_at = '2026-01-01T12:00:00' WHERE user_id = 2")
+    db.execute("INSERT INTO sessions(id, user_id, date) VALUES (10, 2, '2026-01-02')")
+    db.execute(
+        "INSERT INTO stops(id, session_id, user_id, location_text, lat, lng, created_at) "
+        "VALUES (20, 10, 2, 'Bronte Creek', 43.501, -79.7, '2026-01-02T12:00:00')"
+    )
+    assert exposure_counts(db, 2) == (1, 1)
+
+    unresolved = chat._execute_tool(
+        "describe_place", {"query": "Nowhere Creek"}, user_id=2, request_id="req-missing"
+    )
+    assert json.loads(unresolved)["resolved"] is False
+    assert db.execute("SELECT COUNT(*) FROM exposures WHERE user_id = 2").fetchone()[0] == 1

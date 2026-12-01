@@ -647,7 +647,7 @@ def _normalize_block(b: Any) -> dict:
 
 def _execute_tool(name: str, inputs: dict, *, user_id: int, request_id: str | None = None) -> str:
     """Kept as a name because callers and tests import it; the work moved out."""
-    result = execute_tool(name, inputs, user_id=user_id)
+    result = execute_tool(name, inputs, user_id=user_id, request_id=request_id)
     # Tool renderers may mention curated spot IDs; record only IDs that actually
     # resolve to a spot row, so ordinary place names are never guessed as IDs.
     ids = list(

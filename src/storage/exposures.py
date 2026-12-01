@@ -48,7 +48,7 @@ def exposure_visits(db: Database, user_id: int, radius_m: float = 300) -> list[d
         ids = json.loads(exposure[2])
         if exposure[1] == "pins_today":
             table, id_column, lat_column, lng_column = "pins", "id", "lat", "lng"
-        elif exposure[1] == "chat_explore":
+        elif exposure[1] in {"chat_explore", "chat_describe_place"}:
             table, id_column, lat_column, lng_column = (
                 "stream_segments",
                 "ogf_id",
