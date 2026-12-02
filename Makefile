@@ -84,13 +84,12 @@ else \
 	$(1); \
 fi
 endef
-comma := ,
 
 build-stretches:
 	$(call with_build_memory_cap,uv run python -m src.cli.main build-stretches)
 
 build-anchors:
-	$(call with_build_memory_cap,uv run python -c "from pathlib import Path; from src.cli.main import get_db$(comma) _print_anchor_report; from src.services.stretch_anchors import build_anchors; _print_anchor_report(build_anchors(get_db()$(comma) Path('data/curation/stretches_ca_on.toml')))")
+	$(call with_build_memory_cap,uv run python -m src.cli.main build-anchors --skip-spots)
 	$(call with_build_memory_cap,uv run python -m src.cli.main build-spots)
 
 # Spots are derived from the stored anchors; build-anchors runs them in a separate process.
