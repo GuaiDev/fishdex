@@ -2022,8 +2022,8 @@ def build_spots_cmd(
 
     Spots are what the map shows: river mouths, where creeks join, below dams and
     public fishing spots. It reads the anchors `build-anchors` stored, so run that
-    first; `build-stretches` and `build-anchors` run this at the end. Lake outlines
-    and watercourses come through the API cache, so a warm build is offline.
+    first; `build-stretches` and, by default, `build-anchors` run this at the end.
+    Lake outlines and watercourses come through the API cache, so a warm build is offline.
     """
     from pathlib import Path
 

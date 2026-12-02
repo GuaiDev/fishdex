@@ -73,8 +73,7 @@ compute-untapped:
 # Level 2 anchors (confluences, dams, lake mouths, access points) and spots are
 # rebuilt by build-stretches, because rebuilding stretches clears them.
 # build-anchors refreshes anchors and then spots, e.g. after OpenStreetMap data.
-# These long map builds are capped when systemd-run is available. Override the
-# default limit with BUILD_MEM_MAX, e.g. `make build-stretches BUILD_MEM_MAX=6G`.
+# Memory-cap usage and fallback behavior: README.md, "How to run".
 BUILD_MEM_MAX ?= 4G
 
 define with_build_memory_cap
