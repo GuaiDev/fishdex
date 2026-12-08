@@ -150,6 +150,13 @@ class Provenance(BaseModel):
     """Whether that watercourse is the place's own: True, False, or None when the
     place's water is not known. A False here means the value is a neighbour's."""
 
+    observer: str | None = None
+    """Who made the record, when the source licenses it on condition of credit
+    (iNaturalist CC-BY and CC-BY-NC). A login, never a real name we looked up."""
+
+    observer_url: str | None = None
+    """Link to that observer's profile on the source, for the credit line."""
+
     verified: bool = True
     """Web provenance is never verified."""
 
@@ -162,6 +169,8 @@ class Provenance(BaseModel):
     def describe(self) -> str:
         """One-line human sourcing, e.g. 'iNaturalist, 2024-06-03'."""
         bits = [self.source] if self.source else []
+        if self.observer:
+            bits.append(f"by {self.observer}")
         if self.station and self.station not in (self.source or ""):
             bits.append(self.station)
         if self.water and self.same_water is not True:

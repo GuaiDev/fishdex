@@ -1714,6 +1714,16 @@ def get_map_spot_labels(user: UserContext = Depends(get_demo_context)):
     return labels_payload()
 
 
+@app.get("/attributions")
+def get_attributions(user: UserContext = Depends(get_demo_context)):
+    """Every data source in use with its licence and link. Open to the signed-out demo:
+    the credit has to be readable by anyone who can see the data."""
+    from src.services.attributions import attributions_payload
+    from src.storage.database import get_db
+
+    return attributions_payload(get_db())
+
+
 @app.get("/terms")
 def get_terms(user: UserContext = Depends(get_user_context)):
     """The term registry: every map/habitat concept with its term_id, plain wording,

@@ -52,6 +52,9 @@ class SourceSpec:
     adapter."""
     licence: str | None = None
     url: str | None = None
+    own_work: bool = False
+    """FishDex's own compilation, not a third-party dataset: it has no licence or
+    URL to credit, and the attributions page says so instead of leaving a gap."""
     note: str = ""
 
     def load_runner(self) -> Callable[["AreaContext"], "int | dict[str, int]"]:
