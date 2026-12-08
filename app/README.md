@@ -5,6 +5,7 @@ One app on top of the FishDex API, in the Lavish look. Plain files, no build ste
 | Screen | Status |
 |---|---|
 | Map | Live. Rivers and spots from `/map/sections` and `/map/spots`, a tap opens `/map/spots/{id}`. Real Leaflet map on OpenStreetMap tiles. |
+| Log | Live. Saves a trip (catch or blank) to `POST /log-trip`, or `/log-trip/photo` with a photo. Place from the map or the phone, optional start/stop timer, species picked from `GET /fishdex`. |
 | Coach | Live. Talks to `POST /chat` (the `src/agent` coach). |
 | Trips | Live for signed-in users. Browse logged outings and open a trip to view its details or change its rating. |
 | Account | Live for signed-in users, opened from the name in the header. Shows your username and today's usage, links to attributions and the privacy note (the privacy page is not served yet), the feedback control, and the explore dial from `/profile` (marked "Set by you" when you set it; save or clear it here). Sign out calls `POST /auth/logout`, forgets the token and opens the connect dialog. A revoked token lands there too. Demo mode asks you to sign in. |
