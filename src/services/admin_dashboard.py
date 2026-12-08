@@ -9,6 +9,8 @@ from typing import Any
 
 from sqlite_utils.db import Database
 
+from src.storage.feedback import unread_feedback
+
 _DAY_WINDOWS = (7, 30)
 
 # ~1 decimal degree grid cell for the "location cluster" grouping — coarser
@@ -26,6 +28,7 @@ def build_dashboard(db: Database) -> dict[str, Any]:
         "ingest_status": _ingest_status(db),
         "api_cost_estimate": _api_cost_estimate(db),
         "catch_stats": _catch_stats(db),
+        "unread_feedback": unread_feedback(db),
     }
 
 

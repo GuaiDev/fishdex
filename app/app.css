@@ -146,3 +146,9 @@ body.demo .pane{ top:30px; }
 @media (max-width:760px){ body.demo .pane{ top:56px; } }
 .linklike{ background:none; border:0; padding:0; font:inherit; color:inherit; text-decoration:underline; cursor:pointer; }
 .demo-note{ margin:0 auto; max-width:780px; width:100%; padding:0 20px 8px; }
+
+/* Shared feedback form and one-handed header action. */
+.feedback-button{ min-width:44px; min-height:44px; padding:0 10px; border:1px solid var(--line2); border-radius:12px; background:var(--sheet); color:var(--ink); font:inherit; font-size:13px; }
+.feedback-form button,.feedback-form input,.feedback-form textarea{ min-height:44px; }
+.feedback-form textarea{ resize:vertical; width:100%; font:inherit; font-weight:400; padding:9px 12px; border:1px solid var(--line2); border-radius:12px; background:#fff; color:var(--ink); }
+@media (max-width:600px){ header.nav .place{ display:none; } .who button{ max-width:84px; overflow:hidden; } }
