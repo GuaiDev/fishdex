@@ -6,11 +6,24 @@ One app on top of the FishDex API, in the Lavish look. Plain files, no build ste
 |---|---|
 | Map | Live. Rivers and spots from `/map/sections` and `/map/spots`, a tap opens `/map/spots/{id}`. Real Leaflet map on OpenStreetMap tiles. |
 | Coach | Live. Talks to `POST /chat` (the `src/agent` coach). |
-| Field guide | Mockup, plus a live strip of the species on record near the picked place. |
+| Dex | Live collection from `/fishdex`; see collection usage below. Keeps the nearby species strip. |
 | Anglers, Theme | Unchanged Lavish mockups, sample data. Connected later. |
 
 What you pick on the map (a spot or a river) is shared state: it shows in the header, rides along as
-context on every coach question, and drives the field guide strip.
+context on every coach question, and drives the nearby species strip.
+
+## Your collection
+
+Open the Dex tab (`#dex`; old `#guide` links also open it) after signing in. It groups
+the regional species pool and your confirmed catches by family, with completion counts.
+Uncaught species show silhouettes even when an illustration is available. A confirmed
+catch shows your photo first, then an approved illustration if the photo is missing or
+unavailable, then the shared silhouette. Personal best lengths display in centimetres;
+catches without a recorded length say so.
+
+After logging and confirming a catch through the API, reload the app or reopen the Dex
+tab to refresh the collection. Logging is not yet available in this client. Demo mode
+keeps the nearby species records visible and asks you to sign in for your collection.
 
 ## Run it
 

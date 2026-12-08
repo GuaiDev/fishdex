@@ -146,3 +146,18 @@ body.demo .pane{ top:30px; }
 @media (max-width:760px){ body.demo .pane{ top:56px; } }
 .linklike{ background:none; border:0; padding:0; font:inherit; color:inherit; text-decoration:underline; cursor:pointer; }
 .demo-note{ margin:0 auto; max-width:780px; width:100%; padding:0 20px 8px; }
+
+/* Dex collection */
+#pane-dex { overflow-y:auto; }
+#pane-dex .guide-strip { flex-shrink:0; }
+#pane-dex .btn { min-height:44px; }
+.dex-collection { width:100%; max-width:1080px; margin:0 auto; padding:24px 16px 40px; }
+.dex-collection > h2 { margin-bottom:10px; }
+.dex-family { margin-top:28px; }
+.dex-family h3 { margin-bottom:12px; }
+.dex-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr)); gap:14px; list-style:none; padding:0; }
+.dex-card { min-width:0; padding:14px; background:var(--sheet); border:1px solid var(--line); border-radius:16px; overflow-wrap:anywhere; }
+.dex-card img { display:block; width:100%; height:150px; object-fit:contain; border-radius:10px; background:var(--paper); margin-bottom:12px; }
+.dex-card.caught { border-color:var(--accent); }
+.dex-card.uncaught img { opacity:.65; }
+.dex-card h4 { font-size:18px; }

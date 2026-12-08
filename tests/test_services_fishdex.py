@@ -4,7 +4,11 @@ import pytest
 
 from src.models.species_range import SpeciesRange
 from src.services.fishdex import get_fishdex_data
-from src.storage.catches import insert_catch, update_personal_best_if_higher
+from src.storage.catches import (
+    confirm_catch_species,
+    insert_catch,
+    update_personal_best_if_higher,
+)
 from src.storage.species_ranges import upsert_species_ranges
 
 
@@ -164,6 +168,44 @@ def _range(common, sci):
         general_range="Ontario",
         jurisdictions_present=["CA-ON"],
     )
+
+
+def test_white_perch_confirmation_fills_regional_species_after_reload(db_factory, tmp_path):
+    path = tmp_path / "test.db"
+    db = db_factory(path=path)
+    upsert_species_ranges(db, [_range("White Perch", "Morone americana")])
+    session_id, stop_id = _session_and_stop(db)
+    catch_id = insert_catch(
+        db,
+        stop_id=stop_id,
+        session_id=session_id,
+        user_id=1,
+        species="white perch",
+        species_confirmed=False,
+        photo_url="/photos/white-perch.jpg",
+        biggest_size_cm=25.4,
+    )
+    before = get_fishdex_data(db, user_id=1, jurisdiction="CA-ON")
+    assert before["caughtSpecies"] == []
+    assert len(before["regionSpeciesPool"]) == 1
+    pool_entry = before["regionSpeciesPool"][0]
+    assert pool_entry["id"] == "Morone americana"
+
+    confirm_catch_species(db, catch_id, user_id=1, species=" White Perch ")
+    db.conn.close()
+    db = db_factory(path=path)
+    after = get_fishdex_data(db, user_id=1, jurisdiction="CA-ON")
+
+    assert len(after["caughtSpecies"]) == 1
+    caught = after["caughtSpecies"][0]
+    assert caught["id"] == pool_entry["id"]
+    assert caught["scientificName"] == "Morone americana"
+    assert caught["commonName"] == "White Perch"
+    assert caught["family"] == pool_entry["family"]
+    assert caught["representativePhotoUrl"] == "/photos/white-perch.jpg"
+    assert caught["personalBestLength"] == pytest.approx(10.0)
+    assert caught["count"] == 1
+    assert len({s["id"] for s in after["regionSpeciesPool"] + after["caughtSpecies"]}) == 1
 
 
 def test_every_species_carries_one_image_shape(db_factory, tmp_path):
