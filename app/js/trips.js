@@ -15,13 +15,9 @@ function time(value) {
     : h('time', { datetime: value }, parsed.toLocaleString());
 }
 
-// Keep evidence labels verbatim if a snapshot field carries one. Plain strings
-// (including RECORD / WEB / INFERENCE markers) also remain intact as text.
 function evidence(field) {
-  if (field == null) return h('span', { class: 'muted' }, 'Not recorded');
-  if (typeof field !== 'object') return h('span', null, String(field));
-  return h('span', null, field.value ?? field.text ?? 'Not recorded',
-    (field.label || field.provenance) && h('span', { class: 'tag' }, field.label || field.provenance));
+  return field == null ? h('span', { class: 'muted' }, 'Not recorded')
+    : h('span', null, String(field));
 }
 
 export function initTrips(root) {
@@ -104,8 +100,7 @@ export function initTrips(root) {
     try {
       const [data, vocabulary] = await Promise.all([api.sessions(), api.pinLabels()]);
       if (turn !== generation) return;
-      // The endpoint orders by session id descending (newest logged first).
-      sessions = [...data.sessions].sort((a, b) => b.id - a.id);
+      sessions = data.sessions;
       labels = vocabulary.rating_labels;
       if (selected != null) open(selected); else drawList();
     } catch (e) {

@@ -59,8 +59,8 @@ const buttons = (root) => root.all((el) => el.tag === 'button');
 const named = (root, name) => buttons(root).find((el) => el.textContent === name);
 const cards = (root) => root.all((el) => el.attrs.class === 'trip-card');
 
-test('newest first; blank list and detail say no fish, with honest missing fields', async () => {
-  rows = [trip(1), trip(3), trip(2)];
+test('endpoint order is preserved; blank list and detail say no fish, with honest missing fields', async () => {
+  rows = [trip(3), trip(2), trip(1)];
   const { root, screen } = setup();
   await screen.refresh();
   assert.deepEqual(cards(root).map((c) => c.textContent.slice(0, 7)), ['Water 3', 'Water 2', 'Water 1']);
@@ -114,10 +114,7 @@ test('detail shows catch metadata, zero-degree snapshot, times, reflection and l
   const hostile = '<img src=x onerror=alert(1)>';
   rows = [trip(1, {
     catches: [{ species: hostile, count: 2, biggest_size_cm: 12, bait: 'worm' }],
-    conditions: { air_temp_c: 0, pressure_hpa: 1010, anomaly_flag: null,
-      source: { value: 'Survey', provenance: 'RECORD' },
-      weather: { value: 'Cold', provenance: 'WEB' },
-      explanation: { value: 'Likely', provenance: 'INFERENCE' } },
+    conditions: { air_temp_c: 0, pressure_hpa: 1010, anomaly_flag: 'WEB: Cold' },
     started_at: '2026-06-10T08:00:00-04:00', ended_at: '2026-06-10T09:00:00-04:00',
     notes: hostile, reflection: 'RECORD: logged visit\nWEB: weather\nINFERENCE: likely reasons',
   })];
@@ -126,6 +123,7 @@ test('detail shows catch metadata, zero-degree snapshot, times, reflection and l
   assert.match(root.textContent, /2 fish · biggest 12 cm · bait: worm/);
   assert.match(root.textContent, /Air temperature \(°C\)0/);
   assert.match(root.textContent, /1010/);
+  assert.match(root.textContent, /Conditions noteWEB: Cold/);
   for (const label of ['RECORD', 'WEB', 'INFERENCE']) assert.ok(root.textContent.includes(label));
   assert.equal(root.all((el) => el.tag === 'img').length, 0);
   assert.ok(root.textContent.includes(hostile));

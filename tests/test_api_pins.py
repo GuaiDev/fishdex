@@ -75,6 +75,27 @@ def test_log_trip_reports_the_inferred_link_and_saves_the_timer(headers):
     assert session["pins"] == [{"pin_id": pin.json()["pin"]["id"], "name": "Pool", "rating": None}]
 
 
+def test_sessions_preserve_snapshots_and_order_newest_logged_first(headers):
+    db = get_db()
+    expected = []
+    for date, conditions in [
+        ("2026-06-12", None),
+        ("2026-06-11", {"air_temp_c": 0, "pressure_hpa": 1010, "anomaly_flag": None}),
+        ("2026-06-10", {"air_temp_c": None, "pressure_hpa": 1005, "anomaly_flag": "Cold"}),
+    ]:
+        session_id = db["sessions"].insert({"user_id": 1, "date": date}).last_pk
+        if conditions is not None:
+            db["session_conditions"].insert(
+                {"session_id": session_id, "user_id": 1, **conditions}
+            )
+        expected.append((session_id, conditions))
+
+    response = client.get("/sessions", headers=headers)
+    assert response.status_code == 200, response.text
+    sessions = response.json()["sessions"]
+    assert [(s["id"], s["conditions"]) for s in sessions] == expected[::-1]
+
+
 @pytest.mark.parametrize(
     "times",
     [
