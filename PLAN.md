@@ -461,3 +461,4 @@ Run on the hosted app from a phone on cellular, with a fresh invite code. Record
 | 2026-11-23 | P1.9 | done | https://github.com/GuaiDev/fishdex/pull/89 and https://github.com/GuaiDev/fishdex/pull/88 |
 | 2026-11-23 | P1.2 | in progress | `fly.toml` and `deploy/README.md` config committed (`min_machines_running = 1`, 2 GB); the 24-hour green-readiness check is still outstanding (captain, after deploy and P1.1) |
 | 2026-11-23 | P2.5 | done | `delete-user` (with `--dry-run`) and `export-user` in `src/cli/main.py`, helpers in `src/storage/ownership.py`; covered by `tests/test_operator_user_tools.py`; branch `fm/fishdex-beta-p2-operator-tools` |
+| 2026-12-08 | P3.4 | done | branch `fm/fishdex-beta-p3-dex` (PR pending); collection usage in [app/README.md](app/README.md#your-collection) |
