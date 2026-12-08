@@ -138,8 +138,6 @@ export const pinLabels = () => request('/pins/labels');
 export const myPins = (signal) => request('/pins', { signal });
 export const pinDetail = (id) => request(`/pins/${id}`);
 export const createPin = (body) => request('/pins', { method: 'POST', body });
-export const updatePin = (id, body) => request(`/pins/${id}`, { method: 'PATCH', body });
-export const deletePin = (id) => request(`/pins/${id}`, { method: 'DELETE' });
 export const pinConditions = (id) => request(`/pins/${id}/conditions`);
 export const pinMatch = (id) => request(`/pins/${id}/match`);
 export const linkStop = (pinId, stopId) =>

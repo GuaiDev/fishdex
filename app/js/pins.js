@@ -264,19 +264,13 @@ export function initPins({ map, canvas, panel, onOpen, onClose }) {
       facts.fish_per_hour != null ? h('p', { class: 'muted small' }, `${facts.fish_per_hour} fish per hour over ${facts.fish_per_hour_trips} timed ${facts.fish_per_hour_trips === 1 ? 'trip' : 'trips'} here`) : null,
       facts.last_visit ? h('p', { class: 'muted small' }, `Last visit ${facts.last_visit}`) : null,
       pin.notes ? h('p', { class: 'small' }, pin.notes) : null,
-      h('div', { class: 'actions' },
-        h('button', { class: 'btn tap', type: 'button', 'aria-pressed': pin.is_favourite, onclick: async () => {
-          await api.updatePin(pin.id, { is_favourite: !pin.is_favourite }); await load(); open(pin.id);
-        } }, pin.is_favourite ? 'Remove favourite' : 'Mark favourite'),
-        h('button', { class: 'btn tap', type: 'button', onclick: () => renameSheet(detail) }, 'Rename or edit notes')),
       h('details', { class: 'blk', open: true }, h('summary', null, 'Conditions here now'), condBox),
       h('details', { class: 'blk', open: true }, h('summary', null, labels.match_indicator_label), matchBox),
       h('details', { class: 'blk', open: true }, h('summary', null, 'Linked trips'), linkBox),
       detail.recalled.length ? h('details', { class: 'blk' }, h('summary', null, `Fished here before · ${labels.recalled_marker}`),
         h('ul', null, detail.recalled.map((r) => h('li', null,
           `${r.date_approx || 'sometime'}${r.species ? ' · ' + r.species : ''} `, h('span', { class: 'tag' }, labels.recalled_marker)))),
-        h('p', { class: 'muted small' }, 'Recalled records are your memory, not logged trips, and never count in any total.')) : null,
-      h('button', { class: 'btn tap danger', type: 'button', onclick: () => confirmDelete(detail) }, 'Delete pin')));
+        h('p', { class: 'muted small' }, 'Recalled records are your memory, not logged trips, and never count in any total.')) : null));
 
     loadConditions(pin.id, condBox);
     loadMatch(pin.id, matchBox);
@@ -319,32 +313,6 @@ export function initPins({ map, canvas, panel, onOpen, onClose }) {
     } catch (e) {
       if (openId === id) fill(box, h('p', { class: 'muted' }, e.message));
     }
-  }
-
-  function renameSheet(detail) {
-    const { pin } = detail;
-    const name = h('input', { type: 'text', class: 'field', maxlength: 120, value: pin.name, 'aria-label': 'Pin name' });
-    const notes = h('textarea', { class: 'field', rows: 4, maxlength: 2000, 'aria-label': 'Notes' }, pin.notes || '');
-    const msg = h('p', { class: 'muted small', role: 'status' });
-    show(() => fill(panel, head('Edit pin'), name, notes, msg,
-      h('div', { class: 'actions' },
-        h('button', { class: 'btn primary tap', type: 'button', onclick: async () => {
-          if (!name.value.trim()) { msg.textContent = 'A pin needs a name.'; return; }
-          try { await api.updatePin(pin.id, { name: name.value.trim(), notes: notes.value.trim() }); await load(); open(pin.id); }
-          catch (e) { msg.textContent = e.message; }
-        } }, 'Save'),
-        h('button', { class: 'btn tap', type: 'button', onclick: () => open(pin.id) }, 'Cancel'))));
-  }
-
-  function confirmDelete(detail) {
-    const { pin } = detail;
-    show(() => fill(panel, head(`Delete ${pin.name}?`),
-      h('p', { class: 'muted' }, 'Its trips are kept and become unpinned stops. Records you recalled for this pin are deleted with it.'),
-      h('div', { class: 'actions' },
-        h('button', { class: 'btn tap danger', type: 'button', onclick: async () => {
-          await api.deletePin(pin.id); close(); await load();
-        } }, 'Delete'),
-        h('button', { class: 'btn tap', type: 'button', onclick: () => open(pin.id) }, 'Keep it'))));
   }
 
   // dismiss: the map already cleared its own panel, so do not call onClose again.
