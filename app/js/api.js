@@ -132,3 +132,17 @@ export const chat = (message, history, sessionId) =>
     method: 'POST',
     body: { message, conversation_history: history, session_id: sessionId },
   });
+
+// ── Personal map (pins). All of these need a token; the demo has no pins. ──
+export const pinLabels = () => request('/pins/labels');
+export const myPins = (signal) => request('/pins', { signal });
+export const pinDetail = (id) => request(`/pins/${id}`);
+export const createPin = (body) => request('/pins', { method: 'POST', body });
+export const updatePin = (id, body) => request(`/pins/${id}`, { method: 'PATCH', body });
+export const deletePin = (id) => request(`/pins/${id}`, { method: 'DELETE' });
+export const pinConditions = (id) => request(`/pins/${id}/conditions`);
+export const pinMatch = (id) => request(`/pins/${id}/match`);
+export const linkStop = (pinId, stopId) =>
+  request(`/pins/${pinId}/links`, { method: 'POST', body: { stop_id: stopId } });
+export const unlinkStop = (pinId, stopId) =>
+  request(`/pins/${pinId}/links/${stopId}`, { method: 'DELETE' });

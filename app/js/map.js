@@ -6,6 +6,7 @@
 import * as api from './api.js';
 import * as store from './store.js';
 import { h, clear, fill, kindColor, titleCase, debounce } from './util.js';
+import { initPins } from './pins.js';
 
 const L = window.L;
 const WATER_STYLE = {
@@ -43,11 +44,19 @@ export function initMap(root, { goto }) {
   const activeKinds = new Set();
   let newToMe = false;
   let selectedId = null;
+  let showMine = false;
   let inflight = null;
   let booted = false;
   let kindLabel = (k) => titleCase(k);
 
   const setStatus = (msg) => { status.textContent = msg || ''; status.hidden = !msg; };
+
+  // My map: the pins layer and the pin sheet live in pins.js and share this panel.
+  const mine = initPins({
+    map, canvas, panel,
+    onOpen: (render) => { if (ring) { ring.remove(); ring = null; } store.clearPlace(); selectedId = '__pin__'; render(); panel.classList.add('open'); },
+    onClose: () => { selectedId = null; renderOverview(); },
+  });
 
   // ── chips ───────────────────────────────────────────────────────────────
   function drawChips() {
@@ -60,6 +69,11 @@ export function initMap(root, { goto }) {
         onclick: () => { on ? activeKinds.delete(k.kind) : activeKinds.add(k.kind); drawChips(); refresh(); },
       }, h('i', { class: 'dot', style: `background:${kindColor(k.kind)}` }), k.chip));
     }
+    if (!api.isDemo()) chips.append(h('button', {
+      class: 'chip tap' + (showMine ? ' on' : ''), type: 'button', 'aria-pressed': showMine,
+      title: 'Your own pins, and logged stops that are not on a pin yet.',
+      onclick: () => { showMine = !showMine; mine.setOn(showMine); drawChips(); },
+    }, 'Mine'));
     if (!api.isDemo()) chips.append(h('button', {
       class: 'chip' + (newToMe ? ' on' : ''), type: 'button', 'aria-pressed': newToMe,
       title: 'Only spots with a recorded species you have not caught yet (your confirmed catches).',
@@ -148,6 +162,7 @@ export function initMap(root, { goto }) {
 
   // ── selection ───────────────────────────────────────────────────────────
   async function selectSpot(id, feature) {
+    mine.dismiss();
     selectedId = id;
     const p = feature && feature.properties;
     if (feature) {
@@ -173,6 +188,7 @@ export function initMap(root, { goto }) {
   }
 
   async function selectSection(f) {
+    mine.dismiss();
     const p = f.properties;
     selectedId = p.section_id;
     const [lng, lat] = p.label_point || [0, 0];
@@ -196,6 +212,7 @@ export function initMap(root, { goto }) {
   }
 
   function selectWater(w) {
+    mine.dismiss();
     selectedId = w.id;
     highlight(w.lat, w.lng);
     store.selectPlace({
@@ -207,6 +224,7 @@ export function initMap(root, { goto }) {
 
   function clearSelection() {
     selectedId = null;
+    mine.dismiss();
     if (ring) { ring.remove(); ring = null; }
     store.clearPlace();
     refresh();
@@ -392,5 +410,5 @@ export function initMap(root, { goto }) {
     if (e.detail === 'map') setTimeout(() => map.invalidateSize(), 0);
   });
 
-  return { boot, reboot: () => { booted = false; return boot(); }, map };
+  return { boot, mine, reboot: () => { booted = false; return boot(); }, map };
 }
