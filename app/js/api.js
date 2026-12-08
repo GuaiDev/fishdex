@@ -22,7 +22,8 @@ export function loadConn() {
 
 let conn = loadConn();
 export const getConn = () => conn;
-// No token means the public read-only demo: the map and field guide work, nothing is saved or sent to the coach.
+// No token means the public read-only demo: nearby records remain public;
+// the private collection is not requested and nothing is saved or sent to the coach.
 export const isDemo = () => !conn.token;
 
 export function saveConn(next) {
