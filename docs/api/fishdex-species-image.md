@@ -14,8 +14,9 @@ separate from `representativePhotoUrl`, which is the user's own catch photo.
 
 Notes for the UI:
 
-- URLs are relative to the API origin and served by the existing `/static` mount. Resolve them
-  the way `resolvePhotoUrl` resolves photo URLs.
+- URLs are relative to the API origin and served by the existing `/static` mount. The web
+  client resolves reference images with `speciesImage` in `app/js/api.js`; owner catch
+  photos use that module's authenticated `photo` helper instead.
 - Every approved image is a transparent cut-out on the same 960 x 660 canvas (500 x 344 for
   tiles), every fish faces left, and the whole fish sits inside the central 80% x 60%. Show it
   with `contain`, never a crop.

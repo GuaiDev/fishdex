@@ -467,3 +467,4 @@ Run on the hosted app from a phone on cellular, with a fresh invite code. Record
 | 2026-11-25 | P3.1 | in progress | branch `fm/fishdex-beta-p3-log`; screen, submit, timer and photo built; hosted-phone acceptance not yet run |
 | 2026-11-19 | P0.5, P0.6 | done | branch `fm/fishdex-beta-p0-record`; PR link added at ship |
 | 2026-12-08 | P3.7 | done | Server side: `src/services/trip_reflection.py`, `reflection` on `/log-trip`, `GET /sessions` and `GET`/`PATCH /sessions/{id}`, migration 37; the screens that show it are P3.1 and P3.2; prompt tests in `tests/test_trip_reflection.py`; branch `fm/fishdex-beta-p3-reflection` (PR pending validation handoff) |
+| 2026-12-08 | P3.4 | done | branch `fm/fishdex-beta-p3-dex` (PR pending); collection usage in [app/README.md](app/README.md#your-collection) |
