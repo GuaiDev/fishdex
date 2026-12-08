@@ -1,8 +1,6 @@
-"""Admin dashboard data — usage, tool activity, ingest coverage, catch-level
-stats, and a rough Sonnet-vs-Haiku API cost estimate.
+"""Read-only operator dashboard aggregation.
 
 Served behind GET /admin/dashboard (X-Api-Key protected, see src/api/main.py).
-Pure read-only aggregation over existing tables — no new schema.
 """
 
 from typing import Any
