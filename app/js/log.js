@@ -140,7 +140,7 @@ export function initLog(root, { goto }) {
       w ? h('p', null, h('b', null, w.name), h('span', { class: 'muted small' }, ` ${w.lat.toFixed(4)}, ${w.lng.toFixed(4)}`))
         : h('p', { class: 'muted' }, 'No place yet.'),
       h('div', { class: 'row' },
-        h('button', { class: 'btn', type: 'button', onclick: () => goto('map') }, pl ? 'Change on the map' : 'Choose on the map'),
+        h('button', { class: 'btn', type: 'button', onclick: () => { useDevice = false; window.dispatchEvent(new Event('fishdex:pick-location')); goto('map'); } }, pl ? 'Change on the map' : 'Choose on the map'),
         h('button', { class: 'btn', type: 'button', onclick: locate }, 'Use my location'),
         useDevice && pl && h('button', { class: 'btn', type: 'button', onclick: () => { useDevice = false; draw(); } }, `Use ${pl.name}`)),
       deviceMsg && h('p', { class: 'muted small', role: 'status' }, deviceMsg));

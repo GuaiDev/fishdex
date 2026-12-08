@@ -29,9 +29,6 @@ export function searchSpecies(pool, query, limit = 8) {
   return [...starts, ...within].slice(0, limit);
 }
 
-// The server reads a sentence and takes the structured part from catches_json. The place name is left
-// out of the sentence on purpose: the server would try to look it up and could put the stop somewhere
-// other than the coordinates the angler chose. Those travel as photo_lat / photo_lng.
 export function tripText({ catches, notes }) {
   const parts = [];
   if (!catches.length) {
@@ -59,8 +56,9 @@ export function buildTrip({ place, catches, notes, startedAt, endedAt }) {
     })),
   };
   if (place && Number.isFinite(place.lat) && Number.isFinite(place.lng)) {
-    trip.photo_lat = place.lat;
-    trip.photo_lng = place.lng;
+    trip.selected_lat = place.lat;
+    trip.selected_lng = place.lng;
+    trip.selected_name = place.name;
   }
   if (startedAt) trip.started_at = startedAt;
   if (endedAt) trip.ended_at = endedAt;

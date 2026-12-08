@@ -1,5 +1,5 @@
 // Run with: node --test tests/js
-// The Log screen's payload: a blank is a real trip, coordinates travel as the photo fallback fields,
+// The Log screen's payload: a blank is a real trip, coordinates travel as the selected location fields,
 // and the place name stays out of the sentence so the server cannot re-resolve it elsewhere.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,8 +11,8 @@ test('a blank trip has no catches and says so', () => {
   const t = buildTrip({ place: PLACE, catches: [], notes: '' });
   assert.equal(JSON.parse(t.catches_json).length, 0);
   assert.match(t.text, /no fish/);
-  assert.equal(t.photo_lat, 43.43);
-  assert.equal(t.photo_lng, -79.7);
+  assert.equal(t.selected_lat, 43.43);
+  assert.equal(t.selected_lng, -79.7);
 });
 
 test('a two-species trip carries count and size, and omits the place name from the text', () => {
@@ -33,7 +33,7 @@ test('a two-species trip carries count and size, and omits the place name from t
 
 test('no place means no coordinates are sent', () => {
   const t = buildTrip({ place: null, catches: [] });
-  assert.ok(!('photo_lat' in t));
+  assert.ok(!('selected_lat' in t));
 });
 
 test('pool merges caught and regional species once, caught first', () => {

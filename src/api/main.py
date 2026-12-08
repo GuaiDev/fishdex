@@ -816,6 +816,9 @@ def _log_trip_core(
     extra_photos: list[dict | None] | None = None,
     started_at: str | None = None,
     ended_at: str | None = None,
+    selected_lat: float | None = None,
+    selected_lng: float | None = None,
+    selected_name: str | None = None,
 ) -> dict:
     """Shared implementation behind /log-trip and /log-trip/photo.
 
@@ -839,9 +842,33 @@ def _log_trip_core(
         raise HTTPException(status_code=400, detail="'text' field is required")
     started_at, ended_at = _trip_times(started_at, ended_at)
 
+    if selected_lat is not None or selected_lng is not None:
+        if (
+            not isinstance(selected_lat, (int, float))
+            or not isinstance(selected_lng, (int, float))
+            or not math.isfinite(selected_lat)
+            or not math.isfinite(selected_lng)
+            or not -90 <= selected_lat <= 90
+            or not -180 <= selected_lng <= 180
+        ):
+            raise HTTPException(status_code=400, detail="Selected location requires valid coordinates")
+
     db = get_db()
     parsed = parse_session_from_text(text, db, user_id=user.user_id)
     structured_catches = _normalize_structured_catches(catches_json, extra_photos)
+
+    if selected_lat is not None and selected_lng is not None:
+        if not parsed.get("stops"):
+            parsed["stops"] = [{"species_caught": [], "was_productive": bool(structured_catches)}]
+        parsed["stops"][0].update(
+            lat=selected_lat,
+            lng=selected_lng,
+            location_text=selected_name or "",
+            location_name=selected_name,
+            location_method="user_selected",
+            location_confidence=1.0,
+            ohn_segment_id=None,
+        )
 
     # Inject photo metadata into the first stop
     if parsed.get("stops") and (photo_lat is not None or photo_taken_at or photo_url):
@@ -974,6 +1001,9 @@ def log_trip(request: Request, body: dict, user: UserContext = Depends(get_apike
         return _log_trip_core(
             text=text,
             user=user,
+            selected_lat=body.get("selected_lat"),
+            selected_lng=body.get("selected_lng"),
+            selected_name=body.get("selected_name"),
             photo_lat=body.get("photo_lat"),
             photo_lng=body.get("photo_lng"),
             photo_taken_at=body.get("photo_taken_at"),
@@ -993,6 +1023,9 @@ def log_trip_with_photo(
     request: Request,
     text: str = Form(...),
     photo: UploadFile = File(...),
+    selected_lat: float | None = Form(None),
+    selected_lng: float | None = Form(None),
+    selected_name: str | None = Form(None),
     photo_lat: float | None = Form(None),
     photo_lng: float | None = Form(None),
     photo_taken_at: str | None = Form(None),
@@ -1041,6 +1074,9 @@ def log_trip_with_photo(
         return _log_trip_core(
             text=text,
             user=user,
+            selected_lat=selected_lat,
+            selected_lng=selected_lng,
+            selected_name=selected_name,
             photo_lat=photo_lat,
             photo_lng=photo_lng,
             photo_taken_at=photo_taken_at,

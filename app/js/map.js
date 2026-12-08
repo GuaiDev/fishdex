@@ -43,6 +43,7 @@ export function initMap(root, { goto }) {
   const activeKinds = new Set();
   let newToMe = false;
   let selectedId = null;
+  let pickingLocation = false;
   let inflight = null;
   let booted = false;
   let bootGen = 0;
@@ -105,7 +106,7 @@ export function initMap(root, { goto }) {
       style: (f) => WATER_STYLE[f.properties.type] || WATER_STYLE.river,
       onEachFeature: (f, layer) => {
         layer.bindTooltip(h('span', null, f.properties.name), { sticky: true });
-        layer.on('click', (ev) => { L.DomEvent.stop(ev); selectSection(f); });
+        layer.on('click', (ev) => { L.DomEvent.stop(ev); if (!pickLocation(ev)) selectSection(f); });
       },
     }).addTo(waterLayer);
     // Lakes the data has no outline for: a name on the map, still pickable.
@@ -116,10 +117,10 @@ export function initMap(root, { goto }) {
         icon: L.divIcon({ className: 'lake-label', html: '', iconSize: [0, 0] }),
         keyboard: false,
       }).bindTooltip(h('span', null, p.display_name || p.name), { permanent: true, direction: 'center', className: 'lake-tip' })
-        .on('click', () => selectWater({
+        .on('click', (ev) => { L.DomEvent.stop(ev); if (!pickLocation(ev)) selectWater({
           id: p.water_body_id, name: p.display_name || p.name, subtitle: p.type_label,
           lat, lng, jurisdiction: p.jurisdiction, note: p.note,
-        }))
+        }); })
         .addTo(labelLayer);
     }
   }
@@ -135,7 +136,7 @@ export function initMap(root, { goto }) {
         renderer: canvas, radius: p.tier === 1 ? 9 : p.tier === 2 ? 7 : 5.5,
         color: '#fff', weight: 1.5, fillColor: kindColor(p.kind), fillOpacity: 0.95,
       }).bindTooltip(h('span', null, p.title), { direction: 'top' })
-        .on('click', (ev) => { L.DomEvent.stop(ev); selectSpot(p.spot_id, f); })
+        .on('click', (ev) => { L.DomEvent.stop(ev); if (!pickLocation(ev)) selectSpot(p.spot_id, f); })
         .addTo(spotLayer);
     }
   }
@@ -213,7 +214,29 @@ export function initMap(root, { goto }) {
     refresh();
     renderOverview();
   }
-  map.on('click', () => { if (selectedId || store.get().place) clearSelection(); });
+  function pickLocation(ev) {
+    if (!pickingLocation) return false;
+    const { lat, lng } = ev.latlng;
+    pickingLocation = false;
+    selectedId = `point:${lat},${lng}`;
+    highlight(lat, lng);
+    const place = { kind: 'point', id: selectedId, name: 'Map location', lat, lng };
+    store.selectPlace(place);
+    renderWater(place);
+    goto('log');
+    return true;
+  }
+
+  map.on('click', (ev) => {
+    if (!pickLocation(ev) && (selectedId || store.get().place)) clearSelection();
+  });
+  window.addEventListener('fishdex:pick-location', () => {
+    pickingLocation = true;
+    fill(panel, h('h2', null, 'Where did you fish?'),
+      h('p', null, 'Tap the map to use that location for your trip.'),
+      h('button', { class: 'btn', type: 'button', onclick: () => goto('log') }, 'Cancel'));
+    panel.classList.add('open');
+  });
 
   // The guide strip or the coach can change the place too: follow it.
   store.subscribe((s) => {
@@ -248,7 +271,7 @@ export function initMap(root, { goto }) {
   }
 
   function renderOverview(sections, spots) {
-    if (selectedId) return;
+    if (selectedId || pickingLocation) return;
     const counts = spots ? spots.meta.kind_counts : null;
     fill(panel,
       h('p', { class: 'kicker' }, 'Explore'),
@@ -381,6 +404,11 @@ export function initMap(root, { goto }) {
       if (pl && pl.kind === 'spot') {
         map.setView([pl.lat, pl.lng], 13);
         selectSpot(pl.id, { geometry: { coordinates: [pl.lng, pl.lat] }, properties: { title: pl.name } });
+      } else if (pl && pl.kind === 'point') {
+        selectedId = pl.id;
+        map.setView([pl.lat, pl.lng], 13);
+        highlight(pl.lat, pl.lng);
+        renderWater(pl);
       } else if (pl) {
         store.clearPlace(); // a stretch is not reopened after a reload; don't leave a chip with nothing behind it
       }
@@ -396,6 +424,7 @@ export function initMap(root, { goto }) {
   map.on('moveend', debounce(refresh, 250));
   window.addEventListener('fishdex:screen', (e) => {
     if (e.detail === 'map') setTimeout(() => map.invalidateSize(), 0);
+    else pickingLocation = false;
   });
 
   const reboot = () => { booted = false; return boot(); };

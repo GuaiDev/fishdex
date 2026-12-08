@@ -637,3 +637,62 @@ def test_log_trip_malformed_catches_json_degrades_gracefully(monkeypatch):
         )
     assert response.status_code == 200
     assert response.json()["status"] == "logged"
+
+
+@pytest.mark.parametrize("with_photo", [False, True])
+@pytest.mark.parametrize("empty_parse", [False, True])
+def test_log_trip_selected_location_is_authoritative(monkeypatch, tmp_path, with_photo, empty_parse):
+    from unittest.mock import patch
+
+    from src.services import photo_storage
+    from src.storage.database import get_db
+
+    monkeypatch.setattr("src.services.trip_enrichment.enrich_session", lambda *a, **k: {})
+    monkeypatch.setattr("src.services.trip_logger._enrich_conditions", lambda *a, **k: None)
+    monkeypatch.setattr("src.services.trip_logger._photo_species_candidates", lambda *a, **k: None)
+    monkeypatch.setattr(photo_storage, "PHOTOS_DIR", tmp_path / "photos")
+    parsed = {"date": "2026-06-01", "stops": [] if empty_parse else [{
+        "location_text": "Bronte Creek below the bridge",
+        "location_name": "Bronte Creek",
+        "lat": 43.4, "lng": -79.6, "ohn_segment_id": 99,
+        "species_caught": ["creek chub", "rainbow darter"],
+        "was_productive": True,
+    }]}
+    fields = {
+        "text": "Went fishing. Fished Bronte Creek below the bridge.",
+        "selected_lat": 43.45, "selected_lng": -79.72, "selected_name": "Selected point",
+        "catches_json": "[]" if empty_parse else (
+            '[{"species":"creek chub","count":2},{"species":"rainbow darter","count":1}]'
+        ),
+    }
+    headers = _apikey_headers(monkeypatch)
+    with patch("src.services.trip_parser.parse_session_from_text", return_value=parsed):
+        if with_photo:
+            import io
+
+            from PIL import Image
+
+            image = io.BytesIO()
+            Image.new("RGB", (2, 2)).save(image, format="PNG")
+            response = client.post(
+                "/log-trip/photo", data=fields, headers=headers,
+                files={"photo": ("water.png", image.getvalue(), "image/png")},
+            )
+        else:
+            response = client.post("/log-trip", json=fields, headers=headers)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["stops_logged"] == 1
+    db = get_db()
+    stop = next(db["stops"].rows_where("session_id = ?", [result["session_id"]]))
+    assert (stop["lat"], stop["lng"]) == (43.45, -79.72)
+    assert stop["location_name"] == "Selected point"
+    assert stop["location_method"] == "user_selected"
+    assert stop["ohn_segment_id"] is None
+    catches = list(db["catches"].rows_where("session_id = ?", [result["session_id"]]))
+    assert len(catches) == (0 if empty_parse else 2)
+    if empty_parse:
+        assert stop["was_productive"] == 0
+    if with_photo:
+        assert stop["photo_url"]
+    db.conn.close()
