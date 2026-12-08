@@ -6,11 +6,19 @@ One app on top of the FishDex API, in the Lavish look. Plain files, no build ste
 |---|---|
 | Map | Live. Rivers and spots from `/map/sections` and `/map/spots`, a tap opens `/map/spots/{id}`. Real Leaflet map on OpenStreetMap tiles. |
 | Coach | Live. Talks to `POST /chat` (the `src/agent` coach). |
+| Trips | Live for signed-in users. Browse logged outings and open a trip to view its details or change its rating. |
 | Field guide | Mockup, plus a live strip of the species on record near the picked place. |
 | Anglers, Theme | Unchanged Lavish mockups, sample data. Connected later. |
 
 What you pick on the map (a spot or a river) is shared state: it shows in the header, rides along as
 context on every coach question, and drives the field guide strip.
+
+Trips lists the latest 50 logged outings, newest logged first (not by outing date).
+An outing without recorded catches reads "no fish". Open one to see catches, the stored
+conditions snapshot, start and end times, notes, and a reflection when available; missing
+details are marked as unrecorded or unavailable. Choose a rating to save it, or "Not rated"
+to clear it. Saved ratings appear on reload. Refresh reloads the trips; demo mode asks you
+to sign in.
 
 ## Run it
 

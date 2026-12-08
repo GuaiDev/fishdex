@@ -66,7 +66,7 @@ What exists and works, in one paragraph each. The audits are longer; this is the
 | Cost cannot run away | Gateway, ledger, per-user units, optional global cap, loop cap | Global cap not set; no prompt caching; budgets are units not dollars (accepted for beta) | P1 |
 | Each tester's data is theirs | Owner-scoped pins/trips/catches with tests | 43 `user_id = 1` defaults; chat sessions unowned; resolver unscoped; prompt reads the captain's profile file | P1, P2 |
 | Sign up, sign in, sign out | Invite code signup; token login | No sign-out; no logout/revoke; no per-user home (PR open); no questionnaire | P1, P2, P4 |
-| The core loop: go, log, see, learn | Backend for logging, pins, conditions, match, collection | **None of it is in the client**; no "what this outing tells us" | P3 |
+| The core loop: go, log, see, learn | Backend for logging, pins, conditions, match, collection | See [client screens and usage](app/README.md) for delivered UI; remaining work is tracked in P3 | P3 |
 | Reward going | Collection API, 14 illustrations, silhouette | Silhouette means "no art", not "not caught yet"; no client screen | P3 |
 | Honest map data | Fail-closed species screen; coverage-check; provenance labels | Status table empty on the seed; no attribution page; no coverage notice outside the home area; mouth pins offshore; old records | P1, P5 |
 | Tester feedback | Nothing | Route, table, button, dashboard view | P6 |
@@ -171,7 +171,7 @@ Order: P0 → P1 → P2 → P3 → P6 → P7, with P4 and P5 running alongside P
 
 ### BETA-P3: The core loop in the client
 
-**Status:** not started
+**Status:** in progress
 
 **Goal.** A tester, on a phone, logs an outing (catch or blank), sees it on their own map, sees their collection change, and reads what the outing most likely taught them. This is the thesis made visible; without it there is nothing to test.
 
@@ -461,3 +461,4 @@ Run on the hosted app from a phone on cellular, with a fresh invite code. Record
 | 2026-11-23 | P1.9 | done | https://github.com/GuaiDev/fishdex/pull/89 and https://github.com/GuaiDev/fishdex/pull/88 |
 | 2026-11-23 | P1.2 | in progress | `fly.toml` and `deploy/README.md` config committed (`min_machines_running = 1`, 2 GB); the 24-hour green-readiness check is still outstanding (captain, after deploy and P1.1) |
 | 2026-11-23 | P2.5 | done | `delete-user` (with `--dry-run`) and `export-user` in `src/cli/main.py`, helpers in `src/storage/ownership.py`; covered by `tests/test_operator_user_tools.py`; branch `fm/fishdex-beta-p2-operator-tools` |
+| 2026-12-08 | P3.2 | done | branch `fm/fishdex-beta-p3-trips`, commit `5813943`; PR pending |

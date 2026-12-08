@@ -85,9 +85,7 @@ def test_sessions_preserve_snapshots_and_order_newest_logged_first(headers):
     ]:
         session_id = db["sessions"].insert({"user_id": 1, "date": date}).last_pk
         if conditions is not None:
-            db["session_conditions"].insert(
-                {"session_id": session_id, "user_id": 1, **conditions}
-            )
+            db["session_conditions"].insert({"session_id": session_id, "user_id": 1, **conditions})
         expected.append((session_id, conditions))
 
     response = client.get("/sessions", headers=headers)
