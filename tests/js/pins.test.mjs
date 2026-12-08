@@ -11,6 +11,7 @@ const LABELS = {
   empty_reason_labels: { no_live_source: 'No live source exists, and no dated sample is on record nearby' },
   trend_labels: { rising: 'Rising', steady: 'Steady' },
   link_kind_labels: { confirmed: 'linked by you', inferred: 'linked automatically' },
+  match_indicator_label: 'Conditions match',
 };
 
 test('a reading shows its value and unit, with source, station, distance and age', () => {
@@ -46,4 +47,95 @@ test('linked stops come newest first and carry how they were linked', () => {
 test('a pin with no trips says so; a pin with trips counts them', () => {
   assert.equal(factsLine({ visits: 0 }), 'No logged trips here yet');
   assert.equal(factsLine({ visits: 1, fish_logged: 0, species: [] }), '1 visit · 0 fish · 0 species');
+});
+
+class El {
+  constructor(tag) { this.tag = tag; this.kids = []; this.attrs = {}; this.events = {}; this.value = ''; }
+  get nodeType() { return 1; }
+  get firstChild() { return this.kids[0]; }
+  get textContent() { return this.kids.map((k) => k.textContent).join(''); }
+  set textContent(value) { this.kids = [{ textContent: value }]; }
+  setAttribute(key, value) { this.attrs[key] = value; if (key === 'value') this.value = value; }
+  addEventListener(type, fn) { this.events[type] = fn; }
+  append(...kids) { this.kids.push(...kids); }
+  removeChild(kid) { this.kids.splice(this.kids.indexOf(kid), 1); }
+  focus() { this.focused = true; }
+  all(tag) { return [ ...(this.tag === tag ? [this] : []), ...this.kids.flatMap((k) => k.all ? k.all(tag) : []) ]; }
+}
+
+function pinHarness(t) {
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    requests.push({ path: new URL(url).pathname, ...options });
+    const path = new URL(url).pathname;
+    let body;
+    if (path === '/pins' && options.method === 'POST') body = { pin: { id: 7 }, inferred_stop_ids: [] };
+    else if (path === '/pins/labels') body = LABELS;
+    else if (path === '/pins/7') body = {
+      pin: { id: 7, name: 'Pool', lat: 43.4, lng: -79.6, state: 'visited', is_favourite: true, notes: 'By the bridge' },
+      facts: { visits: 1, fish_logged: 2, species: ['Trout'] }, trips: [], recalled: [],
+    };
+    else if (path === '/pins/7/conditions') body = [];
+    else if (path === '/pins/7/match') body = { status: 'hidden', headline: 'Log more rated trips' };
+    else throw new Error(`Unexpected request: ${options.method} ${path}`);
+    return { ok: true, json: async () => body };
+  });
+  const requests = [];
+  const previousDocument = globalThis.document;
+  t.after(() => {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  });
+  globalThis.document = {
+    createElement: (tag) => new El(tag),
+    createTextNode: (text) => ({ nodeType: 3, textContent: text }),
+  };
+  window.L.layerGroup = () => ({});
+  window.L.circleMarker = () => ({ addTo() { return this; }, remove() {} });
+  const views = [];
+  const panel = new El('section');
+  const mine = initPins({
+    map: { getContainer: () => new El('div'), on() {}, getZoom: () => 10,
+      setView: (...args) => views.push(args), panTo() {} },
+    panel, onOpen: (render) => render(), onClose() {},
+  });
+  return { mine, panel, views, requests };
+}
+
+const { initPins } = await import('../../app/js/pins.js');
+
+test('offerPinThisSpot focuses a named creation prompt and saves the logged stop', async (t) => {
+  const { mine, panel, views, requests } = pinHarness(t);
+  mine.offerPinThisSpot({ stop_id: 12, lat: 43.4, lng: -79.6, location_name: 'Pool' });
+  assert.deepEqual(views, [[[43.4, -79.6], 14]]);
+  const [input] = panel.all('input');
+  assert.equal(input.value, 'Pool');
+  assert.equal(input.focused, true);
+  input.value = '  My pool  ';
+  await panel.all('button').find((b) => b.textContent === 'Save pin').events.click();
+  await new Promise((resolve) => setImmediate(resolve));
+  const created = requests.find((r) => r.method === 'POST');
+  assert.deepEqual(JSON.parse(created.body), { name: 'My pool', lat: 43.4, lng: -79.6, from_stop_id: 12 });
+  assert.equal(panel.all('h2')[0].textContent, 'Pool');
+});
+
+test('offerPinThisSpot ignores a stop without coordinates', (t) => {
+  const { mine, panel, views, requests } = pinHarness(t);
+  mine.offerPinThisSpot({ stop_id: 12, lat: null, lng: -79.6 });
+  assert.deepEqual(views, []);
+  assert.deepEqual(panel.kids, []);
+  assert.deepEqual(requests, []);
+});
+
+test('pin sheet keeps facts and conditions without editing or deletion controls', async (t) => {
+  const { mine, panel } = pinHarness(t);
+  await mine.open(7);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(panel.all('button').map((b) => b.textContent), ['×']);
+  assert.deepEqual(panel.all('input'), []);
+  assert.deepEqual(panel.all('textarea'), []);
+  assert.ok(panel.textContent.includes('1 visit · 2 fish · 1 species'));
+  assert.ok(panel.textContent.includes('By the bridge'));
+  assert.ok(panel.textContent.includes('favourite'));
+  assert.deepEqual(panel.all('summary').map((s) => s.textContent), ['Conditions here now', 'Conditions match', 'Linked trips']);
+  assert.ok(panel.textContent.includes('Log more rated trips'));
 });
