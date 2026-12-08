@@ -42,6 +42,11 @@ def get_fishdex_data(db: Database, user_id: int, jurisdiction: str = "CA-ON") ->
         for sr in pool_rows
         if sr.scientific_name
     }
+    scientific_names = {
+        sr.species.strip().lower(): canonical_scientific_name(sr.scientific_name)
+        for sr in pool_rows
+        if sr.scientific_name
+    }
 
     images = images_by_id(db)
 
@@ -54,7 +59,9 @@ def get_fishdex_data(db: Database, user_id: int, jurisdiction: str = "CA-ON") ->
 
     caught_species = []
     for common_name_key, rows in by_species.items():
-        scientific_name = COMMON_TO_SCIENTIFIC.get(common_name_key)
+        scientific_name = scientific_names.get(common_name_key) or COMMON_TO_SCIENTIFIC.get(
+            common_name_key
+        )
         if scientific_name:
             scientific_name = canonical_scientific_name(scientific_name)
             family, family_common_name = get_family(scientific_name)
