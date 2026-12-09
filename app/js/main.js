@@ -191,6 +191,7 @@ async function start() {
     initAttributions(panes.attributions);
     initAccount(panes.account, { connect: endSession });
     initDex(panes.dex, { goto });
+    initTrips(panes.trips);
     route();
   }
   mapApi.reboot();

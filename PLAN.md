@@ -465,3 +465,4 @@ Run on the hosted app from a phone on cellular, with a fresh invite code. Record
 | 2026-12-08 | P5.1 | done | branch `fm/fishdex-beta-p5-attributions`; `GET /attributions` in `src/services/attributions.py`, observer credit on card record lines, `app/js/attributions.js` |
 | 2026-12-08 | P6.1 | done | branch `fm/fishdex-beta-p6-feedback`; authenticated feedback, unread dashboard section and shared header form; 51 focused Python tests and 13 JS tests pass; PR pending no-mistakes validation; browser target unavailable |
 | 2026-12-08 | P3.4 | done | branch `fm/fishdex-beta-p3-dex` (PR pending); collection usage in [app/README.md](app/README.md#your-collection) |
+| 2026-12-08 | P3.2 | done | branch `fm/fishdex-beta-p3-trips`, commit `5813943`; PR pending |
