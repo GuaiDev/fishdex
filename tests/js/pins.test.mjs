@@ -63,16 +63,18 @@ class El {
   all(tag) { return [ ...(this.tag === tag ? [this] : []), ...this.kids.flatMap((k) => k.all ? k.all(tag) : []) ]; }
 }
 
-function pinHarness(t) {
+function pinHarness(t, { respond = () => undefined, trips = [] } = {}) {
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     requests.push({ path: new URL(url).pathname, ...options });
     const path = new URL(url).pathname;
+    const response = respond(path, options);
+    if (response !== undefined) return response;
     let body;
     if (path === '/pins' && options.method === 'POST') body = { pin: { id: 7 }, inferred_stop_ids: [] };
     else if (path === '/pins/labels') body = LABELS;
     else if (path === '/pins/7') body = {
       pin: { id: 7, name: 'Pool', lat: 43.4, lng: -79.6, state: 'visited', is_favourite: true, notes: 'By the bridge' },
-      facts: { visits: 1, fish_logged: 2, species: ['Trout'] }, trips: [], recalled: [],
+      facts: { visits: 1, fish_logged: 2, species: ['Trout'] }, trips, recalled: [],
     };
     else if (path === '/pins/7/conditions') body = [];
     else if (path === '/pins/7/match') body = { status: 'hidden', headline: 'Log more rated trips' };
@@ -89,8 +91,15 @@ function pinHarness(t) {
     createElement: (tag) => new El(tag),
     createTextNode: (text) => ({ nodeType: 3, textContent: text }),
   };
-  window.L.layerGroup = () => ({});
-  window.L.circleMarker = () => ({ addTo() { return this; }, remove() {} });
+  const markers = [];
+  window.L.layerGroup = () => ({ addTo() {}, clearLayers() {}, remove() {} });
+  window.L.DomEvent = { stop() {} };
+  window.L.circleMarker = () => {
+    const marker = { events: {}, addTo() { return this; }, remove() {},
+      bindTooltip() { return this; }, on(type, fn) { this.events[type] = fn; return this; } };
+    markers.push(marker);
+    return marker;
+  };
   const views = [];
   const panel = new El('section');
   const mine = initPins({
@@ -98,7 +107,7 @@ function pinHarness(t) {
       setView: (...args) => views.push(args), panTo() {} },
     panel, onOpen: (render) => render(), onClose() {},
   });
-  return { mine, panel, views, requests };
+  return { mine, panel, views, requests, markers };
 }
 
 const { initPins } = await import('../../app/js/pins.js');
@@ -138,4 +147,67 @@ test('pin sheet keeps facts and conditions without editing or deletion controls'
   assert.ok(panel.textContent.includes('favourite'));
   assert.deepEqual(panel.all('summary').map((s) => s.textContent), ['Conditions here now', 'Conditions match', 'Linked trips']);
   assert.ok(panel.textContent.includes('Log more rated trips'));
+});
+
+test('candidate link failure stays visible and retryable until a successful retry', async (t) => {
+  let attempts = 0;
+  const { mine, panel, markers } = pinHarness(t, { respond(path, options) {
+    if (path === '/pins' && options.method === 'GET') return { ok: true, json: async () => ({
+      pins: [], unpinned_stops: [{ stop_id: 12, lat: 43.4, lng: -79.6, location: 'Pool',
+        species: [], candidates: [{ pin_id: 7, name: 'Pool', distance_m: 10 }] }],
+    }) };
+    if (path === '/pins/7/links') {
+      attempts++;
+      if (attempts === 1) throw new Error('Offline');
+      return { ok: true, json: async () => ({}) };
+    }
+  } });
+  const api = await import('../../app/js/api.js');
+  const previous = api.getConn();
+  api.saveConn({ token: 'test-token' });
+  t.after(() => api.saveConn(previous));
+  mine.setOn(true);
+  await new Promise((resolve) => setImmediate(resolve));
+  markers[0].events.click({});
+  const button = panel.all('button').find((b) => b.textContent.startsWith('Link to'));
+  await button.events.click({ currentTarget: button });
+  assert.equal(button.disabled, false);
+  assert.ok(panel.textContent.includes('Could not link this stop:'));
+  assert.ok(panel.textContent.includes("Can't reach the API"));
+  assert.equal(panel.all('h2')[0].textContent, 'Pool');
+  await button.events.click({ currentTarget: button });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(attempts, 2);
+  assert.ok(!panel.textContent.includes('Could not link this stop:'));
+  assert.ok(panel.textContent.includes('Linked trips'));
+});
+
+test('undo and re-link errors preserve link state and allow successful retries', async (t) => {
+  const attempts = { DELETE: 0, POST: 0 };
+  const { mine, panel } = pinHarness(t, {
+    trips: [{ session_id: 1, date: '2026-06-01', stops: [{ stop_id: 12, kind: 'inferred', location: 'Pool' }] }],
+    respond(path, options) {
+      if (!path.startsWith('/pins/7/links')) return;
+      attempts[options.method]++;
+      return attempts[options.method] === 1
+        ? { ok: false, status: 503, json: async () => ({ detail: 'Please retry' }) }
+        : { ok: true, json: async () => ({}) };
+    },
+  });
+  await mine.open(7);
+  for (const [action, error, next] of [
+    ['Undo link', 'Could not undo this link: Please retry', 'Link again'],
+    ['Link again', 'Could not link this stop: Please retry', 'Undo link'],
+  ]) {
+    const button = panel.all('button').find((b) => b.textContent === action);
+    await button.events.click({ currentTarget: button });
+    assert.equal(button.disabled, false);
+    assert.ok(panel.textContent.includes(error));
+    assert.ok(!panel.all('button').some((b) => b.textContent === next));
+    await button.events.click({ currentTarget: button });
+    assert.ok(!panel.textContent.includes(error));
+    assert.ok(panel.all('button').some((b) => b.textContent === next));
+  }
+  assert.deepEqual(attempts, { DELETE: 2, POST: 2 });
+  assert.ok(panel.textContent.includes('linked by you'));
 });
