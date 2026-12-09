@@ -29,26 +29,10 @@ export function searchSpecies(pool, query, limit = 8) {
   return [...starts, ...within].slice(0, limit);
 }
 
-export function tripText({ catches, notes }) {
-  const parts = [];
-  if (!catches.length) {
-    parts.push('Went fishing and caught no fish (a blank trip).');
-  } else {
-    const bits = catches.map((c) => {
-      const size = c.sizeCm != null ? ` (biggest ${c.sizeCm} cm)` : '';
-      return `${c.count} ${c.species}${size}`;
-    });
-    parts.push(`Went fishing and caught ${bits.join(', ')}.`);
-  }
-  const n = (notes || '').trim();
-  if (n) parts.push(n);
-  return parts.join(' ');
-}
-
 // Returns the fields POST /log-trip (or /log-trip/photo) takes.
 export function buildTrip({ place, catches, notes, startedAt, endedAt }) {
   const trip = {
-    text: tripText({ catches, notes }),
+    notes: (notes || '').trim(),
     catches_json: JSON.stringify(catches.map((c) => {
       const e = { species: c.species, count: c.count, source: 'detailed' };
       if (c.sizeCm != null) e.biggest_size_cm = c.sizeCm;

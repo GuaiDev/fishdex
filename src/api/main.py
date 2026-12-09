@@ -804,6 +804,21 @@ def _check_catches_json(catches_json: object) -> None:
         )
 
 
+def _trip_input(text: object, notes: object, catches_json: str | None) -> tuple[str, str]:
+    if text is not None or catches_json is None:
+        text = require_text(text, "text", MAX_LOG_TEXT_CHARS)
+    else:
+        try:
+            entries = json.loads(catches_json)
+        except (json.JSONDecodeError, TypeError) as exc:
+            raise HTTPException(status_code=400, detail="'catches_json' must be a JSON array") from exc
+        if not isinstance(entries, list) or any(not isinstance(entry, dict) for entry in entries):
+            raise HTTPException(status_code=400, detail="'catches_json' must be an array of objects")
+        text = ""
+    notes = require_text(notes, "notes", MAX_LOG_TEXT_CHARS) if notes not in (None, "") else ""
+    return text, notes
+
+
 def _log_trip_core(
     text: str,
     user: UserContext,
@@ -819,6 +834,7 @@ def _log_trip_core(
     selected_lat: float | None = None,
     selected_lng: float | None = None,
     selected_name: str | None = None,
+    notes: str = "",
 ) -> dict:
     """Shared implementation behind /log-trip and /log-trip/photo.
 
@@ -826,6 +842,8 @@ def _log_trip_core(
     photo_path (internal disk path, never returned to clients) flows through
     to the catches table for photo-serving bookkeeping; photo_url is the
     URL clients use to display the image (access requirements are in README.md).
+
+    Without text, structured catches and notes are persisted directly.
 
     catches_json (optional) carries the multi-catch logging UI's structured
     per-catch count/size/bait/photo — see _normalize_structured_catches and
@@ -838,8 +856,8 @@ def _log_trip_core(
     from src.storage.database import get_db
 
     text = text.strip()
-    if not text:
-        raise HTTPException(status_code=400, detail="'text' field is required")
+    if not text and catches_json is None:
+        raise HTTPException(status_code=400, detail="'text' or 'catches_json' is required")
     started_at, ended_at = _trip_times(started_at, ended_at)
 
     if selected_lat is not None or selected_lng is not None:
@@ -854,8 +872,17 @@ def _log_trip_core(
             raise HTTPException(status_code=400, detail="Selected location requires valid coordinates")
 
     db = get_db()
-    parsed = parse_session_from_text(text, db, user_id=user.user_id)
     structured_catches = _normalize_structured_catches(catches_json, extra_photos)
+    if text:
+        parsed = parse_session_from_text(text, db, user_id=user.user_id)
+    else:
+        from datetime import datetime, timezone
+
+        parsed = {
+            "date": datetime.now(timezone.utc).date().isoformat(),
+            "overall_notes": notes,
+            "stops": [{"species_caught": [], "was_productive": bool(structured_catches)}],
+        }
 
     if selected_lat is not None and selected_lng is not None:
         if not parsed.get("stops"):
@@ -975,10 +1002,11 @@ def _log_trip_core(
 
 @app.post("/log-trip")
 def log_trip(request: Request, body: dict, user: UserContext = Depends(get_apikey_context)):
-    """Log a fishing trip from natural language, with optional photo metadata.
+    """Log a structured trip or natural language, with optional photo metadata.
 
     Body: {
-        "text": "natural language trip description",
+        "text": "natural language trip description" (optional with catches_json),
+        "notes": "unparsed session notes" (optional),
         "photo_lat": float (optional, from EXIF),
         "photo_lng": float (optional, from EXIF),
         "photo_taken_at": "ISO timestamp" (optional, from EXIF),
@@ -993,9 +1021,9 @@ def log_trip(request: Request, body: dict, user: UserContext = Depends(get_apike
     compatibility with callers that only send EXIF-derived
     metadata. Use POST /log-trip/photo to upload the photo file itself.
     """
-    text = require_text(body.get("text"), "text", MAX_LOG_TEXT_CHARS)
-    started_at, ended_at = _trip_times(body.get("started_at"), body.get("ended_at"))
     _check_catches_json(body.get("catches_json"))
+    text, notes = _trip_input(body.get("text"), body.get("notes"), body.get("catches_json"))
+    started_at, ended_at = _trip_times(body.get("started_at"), body.get("ended_at"))
     _reserve_model_spend(user)
     try:
         return _log_trip_core(
@@ -1004,6 +1032,7 @@ def log_trip(request: Request, body: dict, user: UserContext = Depends(get_apike
             selected_lat=body.get("selected_lat"),
             selected_lng=body.get("selected_lng"),
             selected_name=body.get("selected_name"),
+            notes=notes,
             photo_lat=body.get("photo_lat"),
             photo_lng=body.get("photo_lng"),
             photo_taken_at=body.get("photo_taken_at"),
@@ -1021,7 +1050,8 @@ def log_trip(request: Request, body: dict, user: UserContext = Depends(get_apike
 @app.post("/log-trip/photo")
 def log_trip_with_photo(
     request: Request,
-    text: str = Form(...),
+    text: str | None = Form(None),
+    notes: str | None = Form(None),
     photo: UploadFile = File(...),
     selected_lat: float | None = Form(None),
     selected_lng: float | None = Form(None),
@@ -1037,8 +1067,8 @@ def log_trip_with_photo(
 ):
     """Log a fishing trip with an actual photo file (multipart/form-data).
 
-    Form fields: text (required), photo (required file — the session/first-
-    stop photo, unchanged), photo_lat/photo_lng/photo_taken_at (optional,
+    Form fields: text (optional with catches_json), notes (optional),
+    photo (required file — the session/first-stop photo, unchanged), photo_lat/photo_lng/photo_taken_at (optional,
     client-extracted EXIF/device-location fallback), catches_json (optional,
     see /log-trip's docstring), photos[] (optional, additive — extra photo
     files, one per catches_json entry by index position; the multi-catch
@@ -1049,9 +1079,9 @@ def log_trip_with_photo(
     from src.services.photo_storage import save_photo
 
     # Before any file is written, so a refused request leaves no orphan photo.
-    text = require_text(text, "text", MAX_LOG_TEXT_CHARS)
-    started_at, ended_at = _trip_times(started_at, ended_at)
     _check_catches_json(catches_json)
+    text, notes = _trip_input(text, notes, catches_json)
+    started_at, ended_at = _trip_times(started_at, ended_at)
     if len(photos or []) + 1 > MAX_PHOTOS:
         raise HTTPException(
             status_code=400, detail=f"Too many photos (limit {MAX_PHOTOS} per trip)"
@@ -1077,6 +1107,7 @@ def log_trip_with_photo(
             selected_lat=selected_lat,
             selected_lng=selected_lng,
             selected_name=selected_name,
+            notes=notes,
             photo_lat=photo_lat,
             photo_lng=photo_lng,
             photo_taken_at=photo_taken_at,

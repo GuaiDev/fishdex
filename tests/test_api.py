@@ -696,3 +696,90 @@ def test_log_trip_selected_location_is_authoritative(monkeypatch, tmp_path, with
     if with_photo:
         assert stop["photo_url"]
     db.conn.close()
+
+
+@pytest.mark.parametrize("with_photo", [False, True])
+@pytest.mark.parametrize("blank", [False, True])
+def test_structured_trip_persists_without_text_parser(monkeypatch, tmp_path, with_photo, blank):
+    import io
+    import json
+    from unittest.mock import Mock
+
+    from PIL import Image
+
+    from src.services import photo_storage
+    from src.storage.database import get_db
+
+    parser = Mock(side_effect=AssertionError("Structured input must not be parsed"))
+    complete = Mock(side_effect=AssertionError("No trip_parse model call expected"))
+    monkeypatch.setattr("src.services.trip_parser.parse_session_from_text", parser)
+    monkeypatch.setattr("src.llm.complete", complete)
+    monkeypatch.setattr("src.services.trip_enrichment.enrich_session", lambda *a, **k: {})
+    monkeypatch.setattr("src.services.trip_logger._enrich_conditions", lambda *a, **k: None)
+    monkeypatch.setattr("src.services.trip_logger._photo_species_candidates", lambda *a, **k: None)
+    monkeypatch.setattr(photo_storage, "PHOTOS_DIR", tmp_path / "photos")
+    catches = [] if blank else [
+        {"species": "Creek Chub", "count": 2, "biggest_size_cm": 14.5, "source": "detailed"},
+        {"species": "Rainbow Darter", "count": 1, "source": "detailed"},
+    ]
+    fields = {
+        "catches_json": json.dumps(catches),
+        "notes": "Fished Bronte Creek below the bridge.",
+        "selected_lat": 43.45,
+        "selected_lng": -79.72,
+        "selected_name": "Selected point",
+        "started_at": "2026-11-25T14:00:00+00:00",
+        "ended_at": "2026-11-25T16:00:00+00:00",
+    }
+    from src.auth.auth import create_session
+
+    db = get_db()
+    user_id = db["users"].insert({"username": "structured-logger"}).last_pk
+    headers = {"Authorization": f"Bearer {create_session(db, user_id)}"}
+    db.conn.close()
+    if with_photo:
+        image = io.BytesIO()
+        Image.new("RGB", (2, 2)).save(image, format="PNG")
+        response = client.post(
+            "/log-trip/photo", data=fields, headers=headers,
+            files={"photo": ("catch.png", image.getvalue(), "image/png")},
+        )
+    else:
+        response = client.post("/log-trip", json=fields, headers=headers)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["stops_logged"] == 1
+    parser.assert_not_called()
+    complete.assert_not_called()
+    db = get_db()
+    try:
+        session = db["sessions"].get(result["session_id"])
+        assert session["overall_notes"] == fields["notes"]
+        assert session["started_at"] == fields["started_at"]
+        assert session["ended_at"] == fields["ended_at"]
+        stop = next(db["stops"].rows_where("session_id = ?", [result["session_id"]]))
+        assert (stop["lat"], stop["lng"]) == (43.45, -79.72)
+        assert bool(stop["was_productive"]) is not blank
+        rows = list(db["catches"].rows_where("session_id = ?", [result["session_id"]]))
+        assert len(rows) == len(catches)
+        by_species = {row["species"]: row for row in rows}
+        for catch in catches:
+            row = by_species[catch["species"]]
+            assert row["count"] == catch["count"]
+            assert row["biggest_size_cm"] == catch.get("biggest_size_cm")
+        if with_photo:
+            assert stop["photo_url"] == result["photo_url"]
+    finally:
+        db.conn.close()
+    sessions = client.get("/sessions", headers=headers).json()["sessions"]
+    logged = next(s for s in sessions if s["id"] == result["session_id"])
+    assert logged["notes"] == fields["notes"]
+    assert len(logged["catches"]) == len(catches)
+
+
+@pytest.mark.parametrize("catches_json", ["not json", "{}", "[null]"])
+def test_structured_trip_rejects_invalid_catches_without_text(monkeypatch, catches_json):
+    response = client.post(
+        "/log-trip", json={"catches_json": catches_json}, headers=_apikey_headers(monkeypatch),
+    )
+    assert response.status_code == 400

@@ -1,21 +1,22 @@
 // Run with: node --test tests/js
 // The Log screen's payload: a blank is a real trip, coordinates travel as the selected location fields,
-// and the place name stays out of the sentence so the server cannot re-resolve it elsewhere.
+// and notes travel separately from the structured catches.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { speciesPool, searchSpecies, buildTrip, parseSize, formatElapsed } from '../../app/js/logpayload.js';
 
 const PLACE = { name: 'Sixteen Mile Creek', lat: 43.43, lng: -79.7 };
 
-test('a blank trip has no catches and says so', () => {
+test('a blank trip explicitly submits an empty catches array', () => {
   const t = buildTrip({ place: PLACE, catches: [], notes: '' });
   assert.equal(JSON.parse(t.catches_json).length, 0);
-  assert.match(t.text, /no fish/);
+  assert.equal(t.text, undefined);
+  assert.equal(t.notes, '');
   assert.equal(t.selected_lat, 43.43);
   assert.equal(t.selected_lng, -79.7);
 });
 
-test('a two-species trip carries count and size, and omits the place name from the text', () => {
+test('a two-species trip carries count, size, notes and times without narrative text', () => {
   const t = buildTrip({
     place: PLACE, notes: 'Cloudy.', startedAt: '2026-11-25T14:00:00.000Z', endedAt: '2026-11-25T16:00:00.000Z',
     catches: [{ species: 'Rainbow Darter', count: 3, sizeCm: null }, { species: 'Creek Chub', count: 1, sizeCm: 14.5 }],
@@ -24,9 +25,8 @@ test('a two-species trip carries count and size, and omits the place name from t
     { species: 'Rainbow Darter', count: 3, source: 'detailed' },
     { species: 'Creek Chub', count: 1, source: 'detailed', biggest_size_cm: 14.5 },
   ]);
-  assert.ok(!t.text.includes('Sixteen Mile'));
-  assert.match(t.text, /3 Rainbow Darter, 1 Creek Chub \(biggest 14.5 cm\)/);
-  assert.match(t.text, /Cloudy\./);
+  assert.equal(t.text, undefined);
+  assert.equal(t.notes, 'Cloudy.');
   assert.equal(t.started_at, '2026-11-25T14:00:00.000Z');
   assert.equal(t.ended_at, '2026-11-25T16:00:00.000Z');
 });
