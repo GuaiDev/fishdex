@@ -760,6 +760,7 @@ def test_structured_trip_persists_without_text_parser(monkeypatch, tmp_path, wit
         stop = next(db["stops"].rows_where("session_id = ?", [result["session_id"]]))
         assert (stop["lat"], stop["lng"]) == (43.45, -79.72)
         assert bool(stop["was_productive"]) is not blank
+        assert json.loads(stop["species_caught"]) == [catch["species"] for catch in catches]
         rows = list(db["catches"].rows_where("session_id = ?", [result["session_id"]]))
         assert len(rows) == len(catches)
         by_species = {row["species"]: row for row in rows}
@@ -767,6 +768,10 @@ def test_structured_trip_persists_without_text_parser(monkeypatch, tmp_path, wit
             row = by_species[catch["species"]]
             assert row["count"] == catch["count"]
             assert row["biggest_size_cm"] == catch.get("biggest_size_cm")
+            assert bool(row["species_confirmed"]) is not with_photo
+            if with_photo:
+                assert row["photo_url"] == result["photo_url"]
+                assert row["photo_path"]
         if with_photo:
             assert stop["photo_url"] == result["photo_url"]
     finally:
@@ -775,6 +780,21 @@ def test_structured_trip_persists_without_text_parser(monkeypatch, tmp_path, wit
     logged = next(s for s in sessions if s["id"] == result["session_id"])
     assert logged["notes"] == fields["notes"]
     assert len(logged["catches"]) == len(catches)
+    assert set(logged["species_caught"]) == {catch["species"] for catch in catches}
+    assert len(result["pending_catches"]) == (len(catches) if with_photo else 0)
+    if with_photo and not blank:
+        photo_response = client.get(result["photo_url"], headers=headers)
+        assert photo_response.status_code == 200
+        with Image.open(io.BytesIO(photo_response.content)) as saved_image:
+            assert saved_image.size == (2, 2)
+            saved_image.load()
+        db = get_db()
+        try:
+            other_id = db["users"].insert({"username": "other-logger"}).last_pk
+            other_headers = {"Authorization": f"Bearer {create_session(db, other_id)}"}
+        finally:
+            db.conn.close()
+        assert client.get(result["photo_url"], headers=other_headers).status_code == 404
 
 
 @pytest.mark.parametrize("catches_json", ["not json", "{}", "[null]"])

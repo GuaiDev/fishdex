@@ -411,21 +411,8 @@ def log_session(
                 catch_photo_url = sc.get("photo_url")
                 catch_vision = _photo_species_candidates(db_conn, sc_photo_path, user_id)
             elif matched_nl_species or (
-                not sc.get("species")
-                and stop.get("photo_path")
-                and sc.get("source") != "fast_tally"
+                stop.get("photo_path") and sc.get("source") != "fast_tally"
             ):
-                # Either an NL match, or (the "let vision suggest it" card)
-                # no typed species at all — either way this catch has no
-                # photo of its own, so it rides on the stop's shared photo
-                # instead of falling through to the no-photo/no-species
-                # branch below and losing count/size/bait. Fast-tally taps
-                # are excluded here even when untagged: they're anonymous by
-                # design, and a session can contain several of them
-                # alongside one unrelated detailed photo card — letting all
-                # of them ride that one photo would mis-attach a vision
-                # guess to fish that were never in that photo. See
-                # test_fast_tally_does_not_ride_unrelated_stop_photo.
                 catch_photo_path = stop.get("photo_path")
                 catch_photo_url = stop.get("photo_url")
                 catch_vision = vision_result
@@ -557,6 +544,22 @@ def log_session(
                     "is_new_pb": False,  # NL-only rows never carry a size, so never a PB
                 }
             )
+
+        if stop_structured:
+            stop["species_caught"] = list(
+                dict.fromkeys(
+                    row["species"]
+                    for row in db_conn["catches"].rows_where(
+                        "stop_id = ? AND user_id = ?", [stop_id, user_id], order_by="id"
+                    )
+                    if row["species"]
+                )
+            )
+            db_conn.execute(
+                "UPDATE stops SET species_caught = ? WHERE id = ? AND user_id = ?",
+                [json.dumps(stop["species_caught"]), stop_id, user_id],
+            )
+            db_conn.conn.commit()
 
         if not stop.get("was_productive") and stop.get("ohn_segment_id"):
             try:
