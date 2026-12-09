@@ -6,7 +6,7 @@ product
 
 ## Platform
 
-A FastAPI backend plus the client UI: a plain static app under `app/` in this repository, with no framework or build step.
+A FastAPI backend plus the client UI: a plain static app under `app/` in this repository, with no framework or build step. See [the app README](app/README.md) for available screens and usage.
 
 ## Users
 

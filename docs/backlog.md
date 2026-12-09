@@ -121,8 +121,7 @@ Saved spots appear on the Personal map and as a "Saved by me" badge/filter in Ex
    Pins phases 1–3 are built; phase 4 (pin sharing) is deferred past beta — it
    conflicts with the rule that spot discovery output stays personal — and phase 5
    (Google Maps import) is deferred because Takeout CSVs carry no coordinates.
-4. [history] React/Lovable UI — two-level map with pin states; cancelled.
-   See [PRODUCT.md](../PRODUCT.md#platform) for the current client.
+4. Client map and pin UI — see [P3.3 in the beta plan](../PLAN.md) for scope and status, and [the app README](../app/README.md#my-map) for usage.
 
 ## Social layer (future, NOT on map) 💡
 Catches and PBs only, never spot locations.
