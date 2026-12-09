@@ -82,7 +82,7 @@ export const debounce = (fn, ms) => {
   return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
 };
 
-// "Photo by login" credit for a sighting whose licence asks for the observer to be named.
+// Observer credit follows the record even when no photo is displayed.
 export function observerCredit(s) {
   if (!s || !s.observer) return null;
   const href = s.observer_url;

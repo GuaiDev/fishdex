@@ -274,7 +274,9 @@ from a recorded failure across refreshes.
 
 ## Project scope
 
-All data sources are publicly available under open licenses. No scraping of Instagram, Facebook, TikTok, FishBrain, FishAngler or similar platforms — this is enforced in code, not just documented. Synthesising public information is fine; reconstructing deliberately hidden locations is not. Spot discovery output stays personal — there are no export features that would broadcast location lists.
+Open **Data sources** in the app footer or the map attribution control for source-specific licences, terms and links, including planned registry sources marked as not serving data. The list comes from `GET /attributions`; per-source metadata is maintained in the [jurisdiction plugins](src/ingest/jurisdictions/), with global credits in [the attributions service](src/services/attributions.py).
+
+No scraping of Instagram, Facebook, TikTok, FishBrain, FishAngler or similar platforms — this is enforced in code, not just documented. Synthesising public information is fine; reconstructing deliberately hidden locations is not. Spot discovery output stays personal — there are no export features that would broadcast location lists.
 
 ## License
 

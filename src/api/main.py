@@ -1716,7 +1716,9 @@ def get_map_spot_labels(user: UserContext = Depends(get_demo_context)):
 
 @app.get("/attributions")
 def get_attributions(user: UserContext = Depends(get_demo_context)):
-    """Every data source in use with its licence and link. Open to the signed-out demo:
+    """Registered and global sources with licences and links, including planned sources.
+
+    Open to the signed-out demo:
     the credit has to be readable by anyone who can see the data."""
     from src.services.attributions import attributions_payload
     from src.storage.database import get_db
