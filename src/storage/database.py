@@ -2246,6 +2246,23 @@ def migrate_exposures(db: Database) -> None:
     db.conn.commit()
 
 
+def migrate_feedback(db: Database) -> None:
+    """Store private beta feedback, unread until reviewed by the operator."""
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS feedback (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            text TEXT NOT NULL,
+            page TEXT NOT NULL,
+            request_id TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            read_at TEXT
+        )
+    """)
+    db.execute("CREATE INDEX IF NOT EXISTS idx_feedback_user ON feedback(user_id)")
+    db.conn.commit()
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline_schema", _create_baseline_schema),
     Migration(2, "catches_species_confirmation", migrate_catches_species_confirmation),
@@ -2286,6 +2303,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(33, "questionnaire_answers", migrate_questionnaire_answers),
     Migration(34, "hash_session_tokens", migrate_hash_session_tokens),
     Migration(35, "exposures", migrate_exposures),
+    Migration(36, "feedback", migrate_feedback),
 )
 
 assert [m.version for m in MIGRATIONS] == list(range(1, len(MIGRATIONS) + 1))

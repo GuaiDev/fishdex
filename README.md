@@ -101,7 +101,7 @@ Documented honestly rather than papered over — see `CLAUDE.md` for the full li
 - **Pydantic v2** for all data models
 - **FastAPI** for the API
 - **Typer** for the CLI
-- **pytest** + **ruff** — 1,018 tests
+- **pytest** + **ruff**
 
 ## How to run
 
@@ -161,7 +161,7 @@ supplied explicitly. When user 1 has no stored home or
 jurisdiction, `log`, `ingest`, chat and name ranking all fall back to the JSON file. Other profile preferences
 remain in the JSON file, which the CLI profile editor still saves.
 
-Operator account tools (any username): `uv run python -m src.cli.main export-user <username> --out <file>` writes the user's sessions, stops, catches, pins, chat and profile as JSON (file mode 0600). `delete-user <username> [--dry-run]` removes every personal row and the user's photo files; `--dry-run` only reports what would go. Deleting an admin account is allowed.
+Operator account tools (any username): `uv run python -m src.cli.main export-user <username> --out <file>` writes the user's account data as JSON (file mode 0600); the export sections are defined by `EXPORT_SECTIONS` in [`src/storage/ownership.py`](src/storage/ownership.py). `delete-user <username> [--dry-run]` removes every personal row and the user's photo files; `--dry-run` only reports what would go. Deleting an admin account is allowed.
 
 `uv run fishbot exposures --user <username>` prints shown and visited counts from
 the exposure log, with visits matched within 300 m. Counts are item appearances,
@@ -239,6 +239,17 @@ lookups at `MAX_AGENT_ITERATIONS` in [`src/agent/chat.py`](src/agent/chat.py), a
 to narrow the question or ask again if the cap is reached.
 
 A public deployment is prepared but not live until the steps are run: the static app (`app/`) on Vercel and the API on Fly.io with the database on a volume. Anyone with the link gets a read-only demo with no sign-in (tier 1 spots in a capped map area, a saved example in place of the live coach, nothing saved); everything else needs a token or invite code. Set `FISHBOT_PUBLIC_DEMO=0` to turn the demo off. `FISHBOT_CORS_ORIGINS` limits which sites a browser lets call the API. The setup, what to seed versus re-ingest, and the login and secret steps are in [`deploy/README.md`](deploy/README.md).
+
+Use **Feedback** in the app's shared header on any screen to send a short message
+and an optional request ID. Sign in first if you are browsing the demo. The form
+records the screen you opened it from, without the URL's query or token.
+`POST /feedback` requires a bearer token and accepts `text`, `page`, and optional
+`request_id`; validation constraints live in
+[`FeedbackRequest`](src/models/feedback.py). It returns HTTP 201 with the saved
+`id`. The operator can read submissions in `GET /admin/dashboard`'s
+`unread_feedback` list using `X-Api-Key`: each entry includes the tester's username,
+page, message, optional request ID and creation time, newest first. Reading the
+dashboard does not mark feedback as read.
 
 The weekly data refresh is `make weekly-ingest`. It reads the list of areas (label, lat, lng, radius and which sources to run) from each jurisdiction's `plugin.py` under `src/ingest/jurisdictions/<code>/` and runs each one through the ingest services in the CLI process, one after another, then prints what each dataset stored and what failed. Edit that jurisdiction's `cron_areas` to add or drop an area. To run one source for one area, use `uv run python -m src.cli.main ingest-source CA-BC hydro_network --area "Fraser River Lower Mainland"` (use `global` or a source with a runner in that jurisdiction’s plugin). Use `--lat` and `--lng` instead of `--area` for an ad-hoc location; `--radius` overrides the selected source’s radius in kilometres. Region-wide sources need no area. To use a custom schedule, pass `weekly-ingest --areas path/to/areas.json`; the JSON has an `areas` list of [`IngestArea`](src/models/ingest_area.py) records, with source names from the plugins or `global`. To preview without fetching anything:
 

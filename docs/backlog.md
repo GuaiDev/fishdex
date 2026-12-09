@@ -565,15 +565,11 @@ Whisper API or similar.
 Build after Lovable UI is stable.
 
 ## Admin dashboard ✅ (July 17 2026)
-`GET /admin/dashboard`, X-Api-Key protected (src/services/admin_dashboard.py). Returns:
-- Total users, messages sent (last 7/30 days + all-time)
-- Top 10 queried locations (from segment_synthesis, the synthesis cache — the only
-  table keyed on "what location did the user ask about")
-- Tool call frequency + failure counts (from tool_usage)
-- Ingest coverage and recent run diagnostics — see [README](../README.md#running-locally-and-hosting)
-- Model cost estimates (all-time + last 30 days), with 30-day caller/user
-  breakdowns. See the [usage guidance](../README.md#how-to-run) for ledger coverage
-  and estimate limits.
+The current response fields for `GET /admin/dashboard` are defined by
+[`build_dashboard`](../src/services/admin_dashboard.py). See the
+[operator guidance](../README.md#running-locally-and-hosting) for access, feedback
+and ingest diagnostics, and the [usage guidance](../README.md#how-to-run) for
+ledger coverage and estimate limits.
 
 Found during build: 100% of real synthesis-cache entries today are name-only (no
 lat/lng) — a coordinate-only "top locations" query, which is what a first pass

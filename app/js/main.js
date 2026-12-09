@@ -7,6 +7,7 @@ import { initMap } from './map.js';
 import { initChat } from './chat.js';
 import { initGuide } from './guide.js';
 import { renderQuestions } from './onboard.js';
+import { initFeedback } from './feedback.js';
 
 const SCREENS = [
   { id: 'map', label: 'Map', icon: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14' },
@@ -186,6 +187,7 @@ async function init() {
   const { token: linkToken } = api.takeLinkParams();
   buildNav();
   buildDemoBanner();
+  initFeedback(document.querySelector('.nav-end'), { signIn: () => showConnect() });
   store.subscribe(drawPlaceChip);
   drawPlaceChip();
   window.addEventListener('hashchange', route);

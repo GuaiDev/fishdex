@@ -132,3 +132,6 @@ export const chat = (message, history, sessionId) =>
     method: 'POST',
     body: { message, conversation_history: history, session_id: sessionId },
   });
+
+export const sendFeedback = (text, page, requestId = null) =>
+  request('/feedback', { method: 'POST', body: { text, page, request_id: requestId } });
