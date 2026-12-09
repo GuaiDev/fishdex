@@ -1,6 +1,6 @@
 ## Project
 
-Personal fishing exploration bot. Multi-jurisdiction (Canada + US), Ontario first. **Phase 1 complete** — all data ingestion layers built and verified. Gamification, aquarium, trip planner, map UI all deferred. NOT for public release.
+Personal fishing exploration bot. Multi-jurisdiction (Canada + US), Ontario first. **Phase 1 complete** — all data ingestion layers built and verified. See [PLAN.md](PLAN.md) for beta scope and work status, and [app/README.md](app/README.md) for client usage. NOT for public release.
 
 ## My fishing context
 
