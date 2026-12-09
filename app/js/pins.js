@@ -188,13 +188,23 @@ export function initPins({ map, canvas, panel, onOpen, onClose }) {
 
   // A logged stop that is not on a pin yet: the sheet offers "Pin this spot".
   function openStop(s) {
+    const msg = h('p', { class: 'muted small', role: 'status' });
     show(() => fill(panel, head(s.location, 'Unpinned stop'),
       h('p', { class: 'muted' }, `${s.date || 'undated'}${s.species.length ? ' · ' + s.species.join(', ') : ' · no fish logged'}`),
       s.candidates.length ? h('div', null,
         h('p', { class: 'small b' }, 'Pins within reach'),
-        s.candidates.map((c) => h('button', { class: 'btn tap', type: 'button', onclick: async () => {
-          await api.linkStop(c.pin_id, s.stop_id); await load(); open(c.pin_id);
+        s.candidates.map((c) => h('button', { class: 'btn tap', type: 'button', onclick: async (ev) => {
+          const button = ev.currentTarget;
+          button.disabled = true; msg.textContent = '';
+          try {
+            await api.linkStop(c.pin_id, s.stop_id); await load(); open(c.pin_id);
+          } catch (e) {
+            msg.textContent = `Could not link this stop: ${e.message}`;
+          } finally {
+            button.disabled = false;
+          }
         } }, `Link to ${c.name} (${Math.round(c.distance_m)} m)`))) : null,
+      msg,
       h('button', { class: 'btn primary tap', type: 'button', onclick: () => askName(s.lat, s.lng, { fromStopId: s.stop_id, suggested: s.location === 'Unknown' ? '' : s.location }) }, 'Pin this spot')));
   }
 
@@ -232,21 +242,28 @@ export function initPins({ map, canvas, panel, onOpen, onClose }) {
     const links = linkedStops(detail, labels);
     const undone = []; // stops unlinked in this view, offered back as "Link again"
     const linkBox = h('div', null);
+    const linkMsg = h('p', { class: 'muted small', role: 'status' });
 
     const drawLinks = () => fill(linkBox,
       links.length || undone.length ? h('ul', { class: 'pins' },
         links.map((l) => h('li', null,
           h('span', null, `${l.date} · ${l.location || 'stop'} · `, h('span', { class: 'tag' }, l.kindLabel)),
           h('button', { class: 'btn tap', type: 'button', onclick: async (ev) => {
-            ev.target.disabled = true;
-            try { await api.unlinkStop(pin.id, l.stopId); } catch (e) { ev.target.disabled = false; return; }
+            const button = ev.currentTarget;
+            button.disabled = true; linkMsg.textContent = '';
+            try { await api.unlinkStop(pin.id, l.stopId); } catch (e) {
+              button.disabled = false; linkMsg.textContent = `Could not undo this link: ${e.message}`; return;
+            }
             links.splice(links.indexOf(l), 1); undone.push(l); drawLinks();
           } }, 'Undo link'))),
         undone.map((l) => h('li', null,
           h('span', { class: 'muted' }, `${l.date} · ${l.location || 'stop'} · unlinked`),
           h('button', { class: 'btn tap', type: 'button', onclick: async (ev) => {
-            ev.target.disabled = true;
-            try { await api.linkStop(pin.id, l.stopId); } catch (e) { ev.target.disabled = false; return; }
+            const button = ev.currentTarget;
+            button.disabled = true; linkMsg.textContent = '';
+            try { await api.linkStop(pin.id, l.stopId); } catch (e) {
+              button.disabled = false; linkMsg.textContent = `Could not link this stop: ${e.message}`; return;
+            }
             undone.splice(undone.indexOf(l), 1); links.push({ ...l, kind: 'confirmed', kindLabel: labels.link_kind_labels.confirmed }); drawLinks();
           } }, 'Link again')))) : h('p', { class: 'muted' }, 'No trips linked yet. A trip logged within '
         + `${labels.link_radius_m} m of this pin links to it by itself.`));
@@ -266,7 +283,7 @@ export function initPins({ map, canvas, panel, onOpen, onClose }) {
       pin.notes ? h('p', { class: 'small' }, pin.notes) : null,
       h('details', { class: 'blk', open: true }, h('summary', null, 'Conditions here now'), condBox),
       h('details', { class: 'blk', open: true }, h('summary', null, labels.match_indicator_label), matchBox),
-      h('details', { class: 'blk', open: true }, h('summary', null, 'Linked trips'), linkBox),
+      h('details', { class: 'blk', open: true }, h('summary', null, 'Linked trips'), linkBox, linkMsg),
       detail.recalled.length ? h('details', { class: 'blk' }, h('summary', null, `Fished here before · ${labels.recalled_marker}`),
         h('ul', null, detail.recalled.map((r) => h('li', null,
           `${r.date_approx || 'sometime'}${r.species ? ' · ' + r.species : ''} `, h('span', { class: 'tag' }, labels.recalled_marker)))),
