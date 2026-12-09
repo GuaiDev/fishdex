@@ -1073,7 +1073,7 @@ def get_sessions(request: Request, user: UserContext = Depends(get_user_context)
                 st.location_name, st.location_text,
                 GROUP_CONCAT(DISTINCT je.value) as species_caught,
                 sc.air_temp_c, sc.pressure_hpa, sc.anomaly_flag,
-                s.rating, s.started_at, s.ended_at
+                s.rating, s.started_at, s.ended_at, sc.session_id
             FROM sessions s
             LEFT JOIN stops st ON st.session_id = s.id
             LEFT JOIN json_each(st.species_caught) je ON 1=1
@@ -1106,7 +1106,7 @@ def get_sessions(request: Request, user: UserContext = Depends(get_user_context)
                         "pressure_hpa": r[8],
                         "anomaly_flag": r[9],
                     }
-                    if r[7]
+                    if r[13] is not None
                     else None,
                     # NULL = not rated, never a low rating. Times are absent
                     # for trips logged before the timer was saved.

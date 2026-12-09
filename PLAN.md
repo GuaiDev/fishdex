@@ -66,7 +66,7 @@ What exists and works, in one paragraph each. The audits are longer; this is the
 | Cost cannot run away | Gateway, ledger, per-user units, optional global cap, loop cap | Global cap not set; no prompt caching; budgets are units not dollars (accepted for beta) | P1 |
 | Each tester's data is theirs | Owner-scoped pins/trips/catches with tests | 43 `user_id = 1` defaults; chat sessions unowned; resolver unscoped; prompt reads the captain's profile file | P1, P2 |
 | Sign up, sign in, sign out | Invite code signup; token login | No sign-out; no logout/revoke; no per-user home (PR open); no questionnaire | P1, P2, P4 |
-| The core loop: go, log, see, learn | Backend for logging, pins, conditions, match, collection | **None of it is in the client**; no "what this outing tells us" | P3 |
+| The core loop: go, log, see, learn | Backend for logging, pins, conditions, match, collection | See [client screens and usage](app/README.md) for delivered UI; remaining work is tracked in P3 | P3 |
 | Reward going | Collection API, 14 illustrations, silhouette | Silhouette means "no art", not "not caught yet"; no client screen | P3 |
 | Honest map data | Fail-closed species screen; coverage-check; provenance labels | Status table empty on the seed; no attribution page; no coverage notice outside the home area; mouth pins offshore; old records | P1, P5 |
 | Tester feedback | Nothing | Route, table, button, dashboard view | P6 |
@@ -171,7 +171,7 @@ Order: P0 → P1 → P2 → P3 → P6 → P7, with P4 and P5 running alongside P
 
 ### BETA-P3: The core loop in the client
 
-**Status:** not started
+**Status:** in progress
 
 **Goal.** A tester, on a phone, logs an outing (catch or blank), sees it on their own map, sees their collection change, and reads what the outing most likely taught them. This is the thesis made visible; without it there is nothing to test.
 
@@ -182,7 +182,7 @@ Design rules for every client item: plain files under `app/` with the same shape
 | ID | Status | Work | Where | Done when | Size |
 |---|---|---|---|---|---|
 | P3.1 | not started | Log-a-trip screen, structured first. Where: the selected spot or pin, the phone's location, or a map tap. When: a start/stop timer that fills `started_at` and `ended_at`. Catches: species picker from the `/fishdex` pool (search by common name), count, optional size; "No fish" is a first-class choice, not an empty list. Notes: free text, optional. Photo: optional, through `/log-trip/photo`. Submit sends `catches_json` plus the fields; show the returned `pin_links` and the reflection (P3.7) when present. Split: (a) screen and submit, (b) photo and timer. | `app/js/log.js` (new), `app/js/api.js`, `app/index.html`, `app/app.css` | On a phone against the hosted API: a blank and a two-species catch are logged and both appear in `GET /sessions` with the right stop coordinates | L |
-| P3.2 | not started | Trips list and trip detail. List from `GET /sessions` newest first, blanks shown as blanks; detail shows catches, the conditions snapshot, the rating control (`PATCH /sessions/{id}`), the times, and the reflection. | `app/js/trips.js` (new) | Rating a trip persists and shows on reload; a blank reads "no fish" not "0 catches" | M |
+| P3.2 | done | Trips list and trip detail. List from `GET /sessions` newest first, blanks shown as blanks; detail shows catches, the conditions snapshot, the rating control (`PATCH /sessions/{id}`), the times, and the reflection. | `app/js/trips.js` (new) | Rating a trip persists and shows on reload; a blank reads "no fish" not "0 catches" | M |
 | P3.3 | not started | My map. A "Mine" toggle on the Map tab draws the user's pins and unpinned stops as faint dots; long-press to create a pin; "Pin this spot" after a log; a pin sheet with facts, the conditions panel (`/pins/{id}/conditions`, 12 rows with source and age), the match indicator (`/pins/{id}/match`), link undo; a Today list (`/pins/today`) with sort choices. Split: (a) pins layer and sheet, (b) conditions and match, (c) Today. | `app/js/pins.js` (new), `app/js/map.js` | Walkthrough: create a pin, log a trip within 150 m, see the inferred link, undo it, re-link; the conditions sheet shows stale values marked | L |
 | P3.4 | not started | The Dex (collection) screen, replacing the Field guide iframe mockup. From `/fishdex`: caught species (the user's photo first, else the illustration), uncaught species as silhouettes grouped by family, personal bests. Keep the live "species on record near here" strip. The silhouette is the reward hook (decision DL-8): it fills in when the species is logged. | `app/js/guide.js` becomes `app/js/dex.js`, `app/js/main.js` | A species logged in P3.1 switches from silhouette to the user's photo after reload | M |
 | P3.5 | not started | Account screen. Username, usage today, sign out (`POST /auth/logout` then `forgetToken()`), links to the privacy note (P6.3) and attributions (P5.1), the feedback button (P6.1), and the declared-style controls from `/profile` (explore dial with "set by you" marked). | `app/js/account.js` (new), `app/js/main.js` | Sign-out clears the stored token and lands on the connect screen; a revoked token lands there too | S |
@@ -461,3 +461,4 @@ Run on the hosted app from a phone on cellular, with a fresh invite code. Record
 | 2026-11-23 | P1.9 | done | https://github.com/GuaiDev/fishdex/pull/89 and https://github.com/GuaiDev/fishdex/pull/88 |
 | 2026-11-23 | P1.2 | in progress | `fly.toml` and `deploy/README.md` config committed (`min_machines_running = 1`, 2 GB); the 24-hour green-readiness check is still outstanding (captain, after deploy and P1.1) |
 | 2026-11-23 | P2.5 | done | `delete-user` (with `--dry-run`) and `export-user` in `src/cli/main.py`, helpers in `src/storage/ownership.py`; covered by `tests/test_operator_user_tools.py`; branch `fm/fishdex-beta-p2-operator-tools` |
+| 2026-12-08 | P3.2 | done | branch `fm/fishdex-beta-p3-trips`, commit `5813943`; PR pending |
