@@ -7,20 +7,6 @@ import * as store from './store.js';
 import { h, fill } from './util.js';
 import { speciesPool, searchSpecies, buildTrip, parseSize, formatElapsed } from './logpayload.js';
 
-const TIMER_KEY = 'fishdex.log.timer.v1';
-
-function loadTimer() {
-  try {
-    const t = JSON.parse(localStorage.getItem(TIMER_KEY) || 'null');
-    return t && typeof t.startedAt === 'string' && !Number.isNaN(Date.parse(t.startedAt)) ? t : null;
-  } catch (e) { return null; }
-}
-function saveTimer(t) {
-  try {
-    if (t) localStorage.setItem(TIMER_KEY, JSON.stringify(t)); else localStorage.removeItem(TIMER_KEY);
-  } catch (e) { /* private window: the timer then lasts until reload */ }
-}
-
 export function initLog(root, { goto }) {
   // ── state ────────────────────────────────────────────────────────────────
   let pool = null;            // null = not loaded, [] = loaded (maybe empty)
@@ -32,7 +18,7 @@ export function initLog(root, { goto }) {
   let catches = [];           // {species, count, sizeText}
   let query = '';
   let notesText = '';
-  let timer = loadTimer();    // {startedAt, endedAt?}
+  let timer = null;    // {startedAt, endedAt?}
   let photo = null;
   let submitting = false;
   let result = null;
@@ -77,9 +63,9 @@ export function initLog(root, { goto }) {
   }
 
   // ── timer ────────────────────────────────────────────────────────────────
-  function startTimer() { timer = { startedAt: new Date().toISOString() }; saveTimer(timer); draw(); }
-  function stopTimer() { timer = { ...timer, endedAt: new Date().toISOString() }; saveTimer(timer); draw(); }
-  function resetTimer() { timer = null; saveTimer(null); draw(); }
+  function startTimer() { timer = { startedAt: new Date().toISOString() }; draw(); }
+  function stopTimer() { timer = { ...timer, endedAt: new Date().toISOString() }; draw(); }
+  function resetTimer() { timer = null; draw(); }
   function updateClock() {
     const el = document.getElementById('log-clock');
     if (!el || !timer) return;
@@ -120,8 +106,8 @@ export function initLog(root, { goto }) {
       endedAt: timer && timer.endedAt,
     });
     try {
-      result = photo ? await api.logTripPhoto(trip, photo) : await api.logTrip(trip);
-      catches = []; blank = false; photo = null; timer = null; saveTimer(null); query = ''; notesText = '';
+      result = !blank && photo ? await api.logTripPhoto(trip, photo) : await api.logTrip(trip);
+      catches = []; blank = false; photo = null; timer = null; query = ''; notesText = '';
       pool = null; // a new species changes what the Dex and the picker show as caught
     } catch (e) {
       error = e.message;
@@ -189,7 +175,7 @@ export function initLog(root, { goto }) {
       h('h3', null, 'Catches'),
       h('button', {
         class: `log-blank${blank ? ' on' : ''}`, type: 'button', 'aria-pressed': blank ? 'true' : 'false',
-        onclick: () => { blank = !blank; if (blank) catches = []; draw(); },
+        onclick: () => { blank = !blank; if (blank) { catches = []; photo = null; } draw(); },
       }, 'No fish', h('span', { class: 'muted small' }, ' · a blank trip counts too')),
       !blank && drawPicker(),
       !blank && catches.length > 0 && h('ul', { class: 'log-catches' }, catches.map((c, i) => h('li', null,
@@ -247,7 +233,7 @@ export function initLog(root, { goto }) {
       h('section', { class: 'log-sec' }, h('h3', null, 'Notes'),
         h('textarea', { id: 'log-notes', class: 'log-input', rows: '3', placeholder: 'Optional: water, weather, bait, what you saw', 'aria-label': 'Notes',
           maxlength: '2000', oninput: (e) => { notesText = e.target.value; } }, notesText)),
-      drawPhoto(),
+      !blank && drawPhoto(),
       error && h('p', { class: 'form-err', role: 'alert' }, error),
       h('button', { class: 'btn primary log-submit', type: 'button', disabled: submitting || api.isDemo(), onclick: submit },
         submitting ? 'Saving…' : 'Save trip'));
