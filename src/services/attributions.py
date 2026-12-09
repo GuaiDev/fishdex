@@ -1,26 +1,10 @@
-"""Who FishDex's data comes from, and on what terms.
-
-One list, read by `GET /attributions` and by the test that stops a source from
-being served without a credit. It has two halves:
-
-  * the jurisdiction plugins' own sources, each with the `licence` and `url` its
-    `SourceSpec` declares (Ontario's Open Government Licence and the others);
-  * the global sources every area uses, which belong to no plugin.
-
-Only sources that are actually in use appear: a plugin source that is still
-`planned` serves nothing, so crediting it would be noise. The beta is Ontario
-only (PLAN.md DL-1), so only the plugins named in `SERVED_JURISDICTIONS` are
-listed; a jurisdiction is added there when its data is shipped, with licences
-filled in first.
-"""
+"""Who FishDex's data comes from, and on what terms."""
 
 from dataclasses import dataclass
 
 from sqlite_utils import Database
 
-from src.jurisdictions.registry import get_plugin
-
-SERVED_JURISDICTIONS: tuple[str, ...] = ("CA-ON",)
+from src.jurisdictions.registry import all_plugins
 
 _TILE_CREDIT = "https://www.openstreetmap.org/copyright"
 
@@ -112,22 +96,16 @@ _USED_FOR = {
     "tidal": "Tide stations",
 }
 
-_OWN_WORK = "Compiled by FishDex; no third-party licence applies"
-
 
 def _plugin_sources() -> list[Attribution]:
     out: list[Attribution] = []
-    for code in SERVED_JURISDICTIONS:
-        plugin = get_plugin(code)
-        if plugin is None:
-            continue
+    for plugin in all_plugins():
         for key, spec in plugin.sources.items():
-            if spec.status != "implemented":
-                continue
             label = f"{plugin.name}: {(spec.label or key).replace('_', ' ')}"
             used = _USED_FOR.get(key, key.replace("_", " "))
-            licence = _OWN_WORK if spec.own_work else spec.licence or ""
-            out.append(Attribution(label, licence, spec.url, used))
+            if spec.status == "planned":
+                used = f"Planned; no data served. {used}"
+            out.append(Attribution(label, spec.licence or "", spec.url, used))
     return out
 
 
@@ -138,7 +116,7 @@ def _serves_ebird(db: Database | None) -> bool:
 
 
 def attributions(db: Database | None = None) -> list[Attribution]:
-    """Every source in use. eBird appears only when the database holds rows from it."""
+    """Every registered source. eBird appears only when the database holds rows from it."""
     out = list(_GLOBAL)
     if _serves_ebird(db):
         out.append(_EBIRD)

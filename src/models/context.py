@@ -170,7 +170,10 @@ class Provenance(BaseModel):
         """One-line human sourcing, e.g. 'iNaturalist, 2024-06-03'."""
         bits = [self.source] if self.source else []
         if self.observer:
-            bits.append(f"by {self.observer}")
+            credit = f"by {self.observer}"
+            if self.observer_url:
+                credit += f" ({self.observer_url})"
+            bits.append(credit)
         if self.station and self.station not in (self.source or ""):
             bits.append(self.station)
         if self.water and self.same_water is not True:

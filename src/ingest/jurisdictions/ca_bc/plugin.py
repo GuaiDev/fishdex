@@ -45,6 +45,7 @@ PLUGIN = JurisdictionPlugin(
         ),
         "stocking": SourceSpec(
             status="implemented",
+            url="https://openmaps.gov.bc.ca/geo/pub/WHSE_FISH.FISS_FISH_OBSRVTN_PNT_SP/ows",
             runner=f"{_INGEST}:run_stocking",
             label="FISS stocking",
             licence=_LICENCE,
@@ -75,13 +76,24 @@ PLUGIN = JurisdictionPlugin(
         ),
         "species_ranges": SourceSpec(
             status="planned",
+            licence="Not applicable — planned source, no data served",
+            url=(
+                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_bc/"
+                "plugin.py"
+            ),
         ),
         "geology": SourceSpec(
             status="planned",
+            licence="Not applicable — planned source, no data served",
+            url=(
+                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_bc/"
+                "plugin.py"
+            ),
             note="BC surficial geology adapter not yet built.",
         ),
         "benthic": SourceSpec(
             status="implemented",
+            url="https://cabin-rcba.ec.gc.ca/Cabin/opendata/cabin_study_data_mda02_1987-present.csv",
             runner="src.ingest.jurisdictions.ca_national.ingest:run_benthic",
             area_scoped=False,
             label="CABIN benthic",

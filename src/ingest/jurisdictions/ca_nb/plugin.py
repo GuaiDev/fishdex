@@ -14,24 +14,46 @@ PLUGIN = JurisdictionPlugin(
     sources={
         "hydro_network": SourceSpec(
             status="planned",
+            licence="Not applicable — planned source, no data served",
+            url=(
+                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_nb/"
+                "plugin.py"
+            ),
             note="No public WFS found.",
         ),
         "fish_observations": SourceSpec(
             status="planned",
+            licence="Not applicable — planned source, no data served",
+            url=(
+                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_nb/"
+                "plugin.py"
+            ),
         ),
         "water_quality": SourceSpec(
             status="planned",
+            licence="Not applicable — planned source, no data served",
+            url=(
+                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_nb/"
+                "plugin.py"
+            ),
             note="DataStream covers Atlantic Canada.",
         ),
         "stocking": SourceSpec(
             status="planned",
+            licence="Not applicable — planned source, no data served",
+            url=(
+                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_nb/"
+                "plugin.py"
+            ),
         ),
         "regulations": SourceSpec(
             status="planned",
+            licence="Not applicable — planned source, no data served",
             url="https://www2.gnb.ca/content/dam/gnb/Departments/nr-rn/pdf/en/Fish/Fish.pdf",
         ),
         "benthic": SourceSpec(
             status="implemented",
+            url="https://cabin-rcba.ec.gc.ca/Cabin/opendata/cabin_study_data_mda02_1987-present.csv",
             runner="src.ingest.jurisdictions.ca_national.ingest:run_benthic",
             area_scoped=False,
             label="CABIN benthic",

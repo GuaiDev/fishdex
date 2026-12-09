@@ -13,20 +13,32 @@ PLUGIN = JurisdictionPlugin(
     sources={
         "hydro_network": SourceSpec(
             status="implemented",
+            licence="OpenMB Information and Data Use Licence",
             runner=f"{_INGEST}:run_hydro_network",
             label="MB WaLLAS stream network",
             url="https://web43.gov.mb.ca/arcgis/rest/services/WALLAS/WaLLAS_REFERENCE/MapServer/18",
         ),
         "fish_observations": SourceSpec(
             status="planned",
+            licence="Not applicable — planned source, no data served",
+            url=(
+                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_mb/"
+                "plugin.py"
+            ),
             note="No provincial fish-observation layer.",
         ),
         "water_quality": SourceSpec(
             status="planned",
+            licence="Not applicable — planned source, no data served",
+            url=(
+                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_mb/"
+                "plugin.py"
+            ),
             note="Beach monitoring only; DataStream covers Lake Winnipeg.",
         ),
         "stocking": SourceSpec(
             status="implemented",
+            licence="OpenMB Information and Data Use Licence",
             runner=f"{_INGEST}:run_stocking",
             label="MB stocking",
             ttl_days=30,
@@ -38,9 +50,16 @@ PLUGIN = JurisdictionPlugin(
         ),
         "regulations": SourceSpec(
             status="planned",
+            licence="Not applicable — planned source, no data served",
+            url=(
+                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_mb/"
+                "plugin.py"
+            ),
         ),
         "benthic": SourceSpec(
             status="implemented",
+            licence="Open Government Licence – Canada",
+            url="https://cabin-rcba.ec.gc.ca/Cabin/opendata/cabin_study_data_mda02_1987-present.csv",
             runner="src.ingest.jurisdictions.ca_national.ingest:run_benthic",
             area_scoped=False,
             label="CABIN benthic",

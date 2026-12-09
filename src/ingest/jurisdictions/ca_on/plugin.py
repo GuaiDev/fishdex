@@ -56,6 +56,11 @@ PLUGIN = JurisdictionPlugin(
         ),
         "fish_observations": SourceSpec(
             status="planned",
+            licence="Not applicable — planned source, no data served",
+            url=(
+                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_on/"
+                "plugin.py"
+            ),
             note="Covered by global iNaturalist + GBIF; MNRF survey data is not public.",
         ),
         "water_quality": SourceSpec(
@@ -88,8 +93,12 @@ PLUGIN = JurisdictionPlugin(
         ),
         "species_ranges": SourceSpec(
             status="implemented",
+            licence="MIT (FishDex curated compilation)",
+            url=(
+                "https://github.com/GuaiDev/fishdex/blob/master/data/processed/"
+                "ontario_species_ranges.json"
+            ),
             area_scoped=False,
-            own_work=True,
             note=f"Hardcoded range maps. Run by `{_BY}`.",
         ),
         "benthic": SourceSpec(
