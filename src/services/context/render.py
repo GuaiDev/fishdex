@@ -885,7 +885,6 @@ def _species_line(rec) -> _Species | None:
             cite=prov.describe(),
             observer=prov.observer,
             observer_url=prov.observer_url,
-            record_url=prov.url,
             note=note,
         ),
         count=rec.count,

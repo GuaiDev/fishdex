@@ -109,7 +109,7 @@ def test_a_card_record_line_names_its_observer_and_links_to_them(db):
     line = card.might_find.species[0]
     assert line.observer == "fishy jo"
     assert line.observer_url == "https://www.inaturalist.org/people/fishy%20jo"
-    assert line.record_url == "https://www.inaturalist.org/observations/42"
+    assert "record_url" not in line.model_dump()
     assert "by fishy jo" in line.cite
 
 

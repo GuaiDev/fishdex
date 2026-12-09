@@ -83,11 +83,9 @@ export const debounce = (fn, ms) => {
 };
 
 // "Photo by login" credit for a sighting whose licence asks for the observer to be named.
-// Null when the record has no observer. Text goes in as text nodes; the link is the
-// observer's profile, or the observation itself when only that is known.
 export function observerCredit(s) {
   if (!s || !s.observer) return null;
-  const href = s.observer_url || s.record_url;
+  const href = s.observer_url;
   const safe = href && /^https:\/\//.test(href);
   return h('span', { class: 'credit' }, 'Observer ',
     safe ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, s.observer) : s.observer);
