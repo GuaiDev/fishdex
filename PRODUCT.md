@@ -6,7 +6,7 @@ product
 
 ## Platform
 
-API backend only. The client UI is being rebuilt separately and is not in this repository.
+For the client platform, available screens and usage, see [the app README](app/README.md).
 
 ## Users
 

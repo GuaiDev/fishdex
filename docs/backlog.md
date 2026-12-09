@@ -121,7 +121,7 @@ Saved spots appear on the Personal map and as a "Saved by me" badge/filter in Ex
    user's pins by match, distance, last visited or favourites, each row with its reason
    (docs/pin-match-api.md). Indicator name and layout are still placeholders in `labels.py`.
    The species filter for Today is not built; catches stay queryable by species.
-4. React/Lovable UI — two-level map with pin states
+4. Client map and pin UI — see [P3.3 in the beta plan](../PLAN.md) for scope and status, and [the app README](../app/README.md#my-map) for usage.
 
 ## Social layer (future, NOT on map) 💡
 Catches and PBs only, never spot locations.
