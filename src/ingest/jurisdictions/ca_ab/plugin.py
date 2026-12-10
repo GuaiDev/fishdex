@@ -25,10 +25,12 @@ PLUGIN = JurisdictionPlugin(
         ),
         "fish_observations": SourceSpec(
             status="planned",
+            licence="Licence not yet confirmed (no data served)",
             note="AB FWMIS not publicly accessible.",
         ),
         "water_quality": SourceSpec(
             status="planned",
+            licence="Licence not yet confirmed (no data served)",
             runner=f"{_INGEST}:run_water_quality",
             label="AB water quality",
             note="Stub: no public API.",
@@ -55,12 +57,16 @@ PLUGIN = JurisdictionPlugin(
         ),
         "species_ranges": SourceSpec(
             status="planned",
+            licence="Licence not yet confirmed (no data served)",
         ),
         "geology": SourceSpec(
             status="planned",
+            licence="Licence not yet confirmed (no data served)",
         ),
         "benthic": SourceSpec(
             status="implemented",
+            licence="Open Government Licence – Canada",
+            url="https://cabin-rcba.ec.gc.ca/Cabin/opendata/cabin_study_data_mda02_1987-present.csv",
             runner="src.ingest.jurisdictions.ca_national.ingest:run_benthic",
             area_scoped=False,
             label="CABIN benthic",

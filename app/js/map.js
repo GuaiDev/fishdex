@@ -5,7 +5,7 @@
 
 import * as api from './api.js';
 import * as store from './store.js';
-import { h, clear, fill, kindColor, titleCase, debounce } from './util.js';
+import { h, clear, fill, kindColor, observerCredit, titleCase, debounce } from './util.js';
 
 const L = window.L;
 const WATER_STYLE = {
@@ -30,7 +30,7 @@ export function initMap(root, { goto }) {
   L.control.zoom({ position: 'bottomright' }).addTo(map);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · <a href="#/attributions">Data sources</a>',
   }).addTo(map);
 
   const canvas = L.canvas({ tolerance: 8 });
@@ -270,7 +270,8 @@ export function initMap(root, { goto }) {
     return h('li', null,
       h('b', null, s.name), s.scientific_name ? h('i', { class: 'sci' }, ' ' + s.scientific_name) : null,
       h('div', { class: 'muted small' }, `${s.evidence === 'survey' ? 'Survey' : 'Sighting'} · ${s.cite}`,
-        s.note ? ' · ' + s.note : ''));
+        s.note ? ' · ' + s.note : '',
+        s.observer ? ' · ' : null, observerCredit(s)));
   }
 
   function renderSpot(d) {

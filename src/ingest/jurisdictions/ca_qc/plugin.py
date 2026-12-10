@@ -13,14 +13,21 @@ PLUGIN = JurisdictionPlugin(
     sources={
         "hydro_network": SourceSpec(
             status="planned",
+            licence="Licence not yet confirmed (no data served)",
             note="RHN adapter not yet built; OSM covers QC rivers.",
         ),
         "fish_observations": SourceSpec(
             status="planned",
+            licence="Licence not yet confirmed (no data served)",
             note="Faune Québec not publicly accessible.",
         ),
         "water_quality": SourceSpec(
             status="implemented",
+            licence="CC BY 4.0",
+            url=(
+                "https://www.donneesquebec.ca/recherche/dataset/"
+                "suivi-physicochimique-des-rivieres-et-du-fleuve"
+            ),
             runner=f"{_INGEST}:run_water_quality",
             label="QC water quality",
             ttl_days=30,
@@ -28,10 +35,12 @@ PLUGIN = JurisdictionPlugin(
         ),
         "stocking": SourceSpec(
             status="planned",
+            licence="Licence not yet confirmed (no data served)",
             note="Not publicly available.",
         ),
         "regulations": SourceSpec(
             status="implemented",
+            licence="Québec government copyright; reproduction requires prior authorization",
             runner=f"{_INGEST}:run_regulations",
             area_scoped=False,
             label="QC regulations",
@@ -42,6 +51,7 @@ PLUGIN = JurisdictionPlugin(
         ),
         "species_ranges": SourceSpec(
             status="implemented",
+            licence="CC BY 4.0",
             runner=f"{_INGEST}:run_species_ranges",
             area_scoped=False,
             label="QC species ranges",
@@ -51,9 +61,12 @@ PLUGIN = JurisdictionPlugin(
         ),
         "geology": SourceSpec(
             status="planned",
+            licence="Licence not yet confirmed (no data served)",
         ),
         "benthic": SourceSpec(
             status="implemented",
+            licence="Open Government Licence – Canada",
+            url="https://cabin-rcba.ec.gc.ca/Cabin/opendata/cabin_study_data_mda02_1987-present.csv",
             runner="src.ingest.jurisdictions.ca_national.ingest:run_benthic",
             area_scoped=False,
             label="CABIN benthic",

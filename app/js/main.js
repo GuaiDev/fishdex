@@ -6,6 +6,7 @@ import { h, clear } from './util.js';
 import { initMap } from './map.js';
 import { initChat } from './chat.js';
 import { initGuide } from './guide.js';
+import { initAttributions } from './attributions.js';
 import { renderQuestions } from './onboard.js';
 import { initTrips } from './trips.js';
 
@@ -15,6 +16,7 @@ const SCREENS = [
   { id: 'trips', label: 'Trips', icon: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h4' },
   { id: 'guide', label: 'Field guide', icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM19 19v2H6' },
   { id: 'anglers', label: 'Anglers', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-7 8-7s8 3 8 7', sample: '../design/lavish/fishdex-anglers.html' },
+  { id: 'attributions', label: 'Data sources', hidden: true },
   { id: 'theme', label: 'Theme', icon: 'M12 3a9 9 0 1 0 0 18c1.7 0 2-1.2 1.3-2.2-.8-1.2-.1-2.8 1.4-2.8H17a4 4 0 0 0 4-4c0-5-4-9-9-9z', sample: '../design/lavish/theme-rebuild.html' },
 ];
 
@@ -31,13 +33,15 @@ function buildDemoBanner() {
 function buildNav() {
   const seg = $('seg'), tabs = $('tabs'), stage = $('stage');
   for (const s of SCREENS) {
-    const link = (cls) => h('a', { href: `#/${s.id}`, 'data-id': s.id, class: cls }, s.label);
-    seg.append(link());
-    tabs.append(h('a', { href: `#/${s.id}`, 'data-id': s.id },
-      (() => { const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        el.setAttribute('viewBox', '0 0 24 24'); el.setAttribute('aria-hidden', 'true');
-        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', s.icon);
-        el.append(p); return el; })(), s.label));
+    if (!s.hidden) {
+      const link = (cls) => h('a', { href: `#/${s.id}`, 'data-id': s.id, class: cls }, s.label);
+      seg.append(link());
+      tabs.append(h('a', { href: `#/${s.id}`, 'data-id': s.id },
+        (() => { const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          el.setAttribute('viewBox', '0 0 24 24'); el.setAttribute('aria-hidden', 'true');
+          const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', s.icon);
+          el.append(p); return el; })(), s.label));
+    }
     panes[s.id] = h('section', { class: 'pane', id: `pane-${s.id}`, 'aria-label': s.label });
     stage.append(panes[s.id]);
   }
@@ -180,6 +184,7 @@ async function start() {
     initChat(panes.coach);
     initTrips(panes.trips);
     initGuide(panes.guide, { goto });
+    initAttributions(panes.attributions);
     route();
   }
   mapApi.reboot();

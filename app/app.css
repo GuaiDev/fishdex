@@ -146,3 +146,14 @@ body.demo .pane{ top:30px; }
 @media (max-width:760px){ body.demo .pane{ top:56px; } }
 .linklike{ background:none; border:0; padding:0; font:inherit; color:inherit; text-decoration:underline; cursor:pointer; }
 .demo-note{ margin:0 auto; max-width:780px; width:100%; padding:0 20px 8px; }
+
+/* data sources page and footer link */
+.foot{ position:fixed; left:0; bottom:0; z-index:900; padding:0 6px; font-size:12px; }
+.foot a{ display:inline-flex; align-items:center; min-height:44px; min-width:44px; padding:0 10px; color:var(--ink2); }
+@media (max-width:760px){ .foot{ bottom:calc(var(--tab-h) + env(safe-area-inset-bottom)); } }
+.attr-page{ max-width:720px; width:100%; margin:0 auto; padding:20px 16px 72px; overflow-y:auto; }
+.sources{ list-style:none; margin:16px 0 0; padding:0; display:grid; gap:12px; }
+.source{ background:var(--sheet); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+.source h3 a{ display:inline-block; min-height:44px; line-height:44px; }
+.source p{ margin:0 0 4px; }
+.credit a{ display:inline-block; min-height:44px; line-height:44px; }

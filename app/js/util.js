@@ -81,3 +81,12 @@ export const debounce = (fn, ms) => {
   let t;
   return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); };
 };
+
+// Observer credit follows the record even when no photo is displayed.
+export function observerCredit(s) {
+  if (!s || !s.observer) return null;
+  const href = s.observer_url;
+  const safe = href && /^https:\/\//.test(href);
+  return h('span', { class: 'credit' }, 'Observer ',
+    safe ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, s.observer) : s.observer);
+}
