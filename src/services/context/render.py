@@ -882,7 +882,7 @@ def _species_line(rec) -> _Species | None:
             source=prov.source or "record",
             date=prov.date,
             evidence="survey" if rec.survey_record else "sighting",
-            cite=prov.describe(),
+            cite=prov.describe(observer_link=False),
             observer=prov.observer,
             observer_url=prov.observer_url,
             note=note,

@@ -110,6 +110,8 @@ def test_a_card_record_line_names_its_observer_and_links_to_them(db):
     assert line.observer_url == "https://www.inaturalist.org/people/fishy%20jo"
     assert "record_url" not in line.model_dump()
     assert "by fishy jo" in line.cite
+    assert line.cite.count("fishy jo") == 1
+    assert "http" not in line.cite
 
 
 def test_a_record_without_an_observer_gets_no_credit(db):

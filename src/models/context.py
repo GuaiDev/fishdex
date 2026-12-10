@@ -166,12 +166,12 @@ class Provenance(BaseModel):
             self.verified = False
         return self
 
-    def describe(self) -> str:
+    def describe(self, observer_link: bool = True) -> str:
         """One-line human sourcing, e.g. 'iNaturalist, 2024-06-03'."""
         bits = [self.source] if self.source else []
         if self.observer:
             credit = f"by {self.observer}"
-            if self.observer_url:
+            if self.observer_url and observer_link:
                 credit += f" ({self.observer_url})"
             bits.append(credit)
         if self.station and self.station not in (self.source or ""):
