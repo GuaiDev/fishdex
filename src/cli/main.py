@@ -1889,6 +1889,11 @@ def build_anchors_cmd(
         help="Read OpenStreetMap from the Overpass cache only. Stretches with nothing "
         "cached are reported as not fetched; they are not retried or given up on.",
     ),
+    skip_spots: bool = typer.Option(
+        False,
+        "--skip-spots",
+        help="Build anchors only; run build-spots separately to release network memory first.",
+    ),
 ) -> None:
     """Rebuild the explore map's stretch anchors without rebuilding the stretches.
 
@@ -1909,7 +1914,8 @@ def build_anchors_cmd(
     db = get_db()
     _print_anchor_report(build_anchors(db, Path(curation), fetch_corridor=fetch))
     # Spots are derived from the anchors just rebuilt.
-    _print_spot_report(_build_spots(db, Path(curation)))
+    if not skip_spots:
+        _print_spot_report(_build_spots(db, Path(curation)))
 
 
 @app.command(name="coverage-check")
@@ -2016,8 +2022,8 @@ def build_spots_cmd(
 
     Spots are what the map shows: river mouths, where creeks join, below dams and
     public fishing spots. It reads the anchors `build-anchors` stored, so run that
-    first; `build-stretches` and `build-anchors` run this at the end. Lake outlines
-    and watercourses come through the API cache, so a warm build is offline.
+    first; `build-stretches` and, by default, `build-anchors` run this at the end.
+    Lake outlines and watercourses come through the API cache, so a warm build is offline.
     """
     from pathlib import Path
 

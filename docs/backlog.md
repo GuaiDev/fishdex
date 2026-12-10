@@ -102,7 +102,7 @@ Saved spots appear on the Personal map and as a "Saved by me" badge/filter in Ex
    serves GeoJSON. Ontario only.
 2. Anchor extraction — confluences, dams, access points ✅ built.
    `make build-stretches` now also rebuilds `stretch_anchors` (and the full-detail
-   `stretch_segment_lines`); `make build-anchors` redoes only that half. Confluences
+   `stretch_segment_lines`); refresh commands: [README](../README.md#how-to-run). Confluences
    and lake mouths are derived from OHN topology; dams/weirs/locks, parking, trailheads,
    boat launches and road crossings come from OpenStreetMap via Overpass (cached);
    tailwaters are the ~400 m of OHN channel below a dam. `GET

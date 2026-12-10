@@ -127,17 +127,17 @@ make ingest
 make weekly-ingest
 
 # Rebuild the explore map's named fishing stretches from data/curation/,
-# then each stretch's anchors (confluences, dams, lake mouths, access points)
+# then each stretch's anchors and spots
 make build-stretches
 
-# Rebuild only the anchors, e.g. to pick up fresh OpenStreetMap data
+# Refresh anchors and spots without rebuilding stretches
 make build-anchors
-# Offline variant: reads only the Overpass cache, never calls out. Stretches with
+# Cached OpenStreetMap variant (anchors only). Stretches with
 # nothing cached are reported as "not cached". Do one live run after any change to
 # the corridor query, since that changes every cache key.
-uv run python -m src.cli.main build-anchors --cache-only
+uv run python -m src.cli.main build-anchors --cache-only --skip-spots
 
-# Rebuild the plain-language spots from the stored anchors (no network; see docs/spots-api.md)
+# Rebuild spots from stored anchors (fetch/cache details: docs/spots-api.md)
 make build-spots
 
 # Run tests
@@ -147,6 +147,18 @@ make test
 make lint
 make format
 ```
+
+The three map-build Make targets above use a per-job systemd memory cap when
+`systemd-run` is on `PATH`: `MemoryMax` defaults to `4G`, with swap disabled.
+Override it with, for example, `make build-stretches BUILD_MEM_MAX=6G`.
+Exceeding the cap kills the job. When `systemd-run` is absent, the commands run
+without a cap; when it is present but cannot start the user scope, the build fails.
+Direct CLI invocations bypass this Make wrapper.
+
+`make build-anchors` runs anchors with `--skip-spots`, then starts spots in a
+separate process only after anchors succeed, releasing network memory between
+the two. Direct CLI `build-anchors` still builds spots by default; use
+`--skip-spots` to defer them to a separate `build-spots` invocation.
 
 Home and jurisdiction are stored per user in the database. On migration, an existing
 `data/user_profile.json` seeds user 1 only; a missing or unreadable file seeds nothing.
