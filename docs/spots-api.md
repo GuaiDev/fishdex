@@ -1895,10 +1895,10 @@ Every user-facing string is in it, including block titles.
 **Observer credit.** Species record lines also carry nullable `observer` and
 `observer_url` fields. For an iNaturalist record with an observer login, these
 name the login and link to its profile; show that credit beside the record.
-`cite` includes the same credit as plain text, for example
-`iNaturalist, by fishy_jo (https://www.inaturalist.org/people/fishy_jo), 2024-06-03`.
-Records without an observer login and records from other sources have both fields
-`null` and no observer credit in `cite`.
+`cite` names the observer as plain text with no URL, for example
+`iNaturalist, by fishy_jo, 2024-06-03`; render the link from `observer_url`
+and do not repeat the name. Records without an observer login and records from
+other sources have both fields `null` and no observer credit in `cite`.
 
 Also on the card: `new_to_you` (see below; `null` when there is nothing new); `caveats[]`, `[{kind, text}]` limits on what the card means (`records` and `access`; only quiet water has any today, so it is `[]` for the other kinds); and `terms[]`, entries from the term registry (`{term, term_id, text}`,
 `src/services/terms.py`) for the hard words that appear in this card's own text (for a
