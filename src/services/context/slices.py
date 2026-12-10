@@ -244,7 +244,6 @@ def _inat_records(
                     kind=ProvenanceKind.RECORD,
                     source=source,
                     date=str(getattr(o, "observed_on", "") or "") or None,
-                    url=getattr(o, "uri", None),
                     **_observer_credit(o, source),
                 ),
             )
