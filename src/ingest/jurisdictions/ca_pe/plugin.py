@@ -14,41 +14,25 @@ PLUGIN = JurisdictionPlugin(
     sources={
         "hydro_network": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_pe/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
             note="OSM adequate for PEI's small streams.",
         ),
         "fish_observations": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_pe/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
         ),
         "water_quality": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_pe/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
             note="DataStream covers Atlantic Canada.",
         ),
         "stocking": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_pe/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
         ),
         "regulations": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
+            licence="Licence not yet confirmed (no data served)",
             url="https://www.dfo-mpo.gc.ca/fisheries-peches/regs/index-eng.html",
             note="DFO federal regulations apply.",
         ),

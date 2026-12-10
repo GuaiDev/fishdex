@@ -23,25 +23,24 @@ def test_every_registered_plugin_source_appears_with_its_licence_and_url():
             assert name in entries, f"{plugin.code} source {key} is not credited"
             entry = entries[name]
             assert entry.licence == spec.licence and entry.licence
-            assert entry.url == spec.url and entry.url
+            assert entry.url == spec.url
+            if spec.status == "implemented":
+                assert entry.url
 
 
 def test_planned_sources_are_listed_without_claiming_their_data_is_served():
     entries = {entry.name: entry for entry in attributions()}
     planned = entries["British Columbia: species ranges"]
-    assert planned.licence == "Not applicable — planned source, no data served"
-    assert planned.url
+    assert planned.licence == "Licence not yet confirmed (no data served)"
+    assert planned.url is None
     assert planned.used_for.startswith("Planned; no data served.")
     assert entries["British Columbia: FISS stocking"].licence
-    assert entries["British Columbia: FISS stocking"].url
 
 
-def test_ontario_compilation_has_its_repository_licence_and_source_url():
+def test_ontario_compilation_asserts_no_licence_of_its_own():
     entry = next(a for a in attributions() if a.name == "Ontario: species ranges")
-    assert entry.licence == "MIT (FishDex curated compilation)"
-    assert entry.url == (
-        "https://github.com/GuaiDev/fishdex/blob/master/data/processed/ontario_species_ranges.json"
-    )
+    assert "MIT" not in entry.licence
+    assert "COSEWIC" in entry.licence and entry.url.startswith("https://www.canada.ca/")
 
 
 def test_every_entry_has_a_licence_and_the_global_sources_are_named():
@@ -58,7 +57,7 @@ def test_every_entry_has_a_licence_and_the_global_sources_are_named():
     } <= names
     osm = next(a for a in entries if a.name == "OpenStreetMap")
     assert "ODbL" in osm.licence
-    assert all(a.url for a in entries)
+    assert all(a.url for a in entries if not a.used_for.startswith("Planned;"))
 
 
 def test_ebird_is_listed_only_when_bird_rows_are_served(tmp_path):

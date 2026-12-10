@@ -20,20 +20,12 @@ PLUGIN = JurisdictionPlugin(
         ),
         "fish_observations": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_mb/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
             note="No provincial fish-observation layer.",
         ),
         "water_quality": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_mb/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
             note="Beach monitoring only; DataStream covers Lake Winnipeg.",
         ),
         "stocking": SourceSpec(
@@ -50,11 +42,7 @@ PLUGIN = JurisdictionPlugin(
         ),
         "regulations": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_mb/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
         ),
         "benthic": SourceSpec(
             status="implemented",

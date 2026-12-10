@@ -13,20 +13,12 @@ PLUGIN = JurisdictionPlugin(
     sources={
         "hydro_network": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_qc/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
             note="RHN adapter not yet built; OSM covers QC rivers.",
         ),
         "fish_observations": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_qc/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
             note="Faune Québec not publicly accessible.",
         ),
         "water_quality": SourceSpec(
@@ -43,11 +35,7 @@ PLUGIN = JurisdictionPlugin(
         ),
         "stocking": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_qc/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
             note="Not publicly available.",
         ),
         "regulations": SourceSpec(
@@ -73,11 +61,7 @@ PLUGIN = JurisdictionPlugin(
         ),
         "geology": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_qc/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
         ),
         "benthic": SourceSpec(
             status="implemented",

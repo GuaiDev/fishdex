@@ -76,19 +76,11 @@ PLUGIN = JurisdictionPlugin(
         ),
         "species_ranges": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_bc/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
         ),
         "geology": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_bc/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
             note="BC surficial geology adapter not yet built.",
         ),
         "benthic": SourceSpec(

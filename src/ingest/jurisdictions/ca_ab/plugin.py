@@ -25,20 +25,12 @@ PLUGIN = JurisdictionPlugin(
         ),
         "fish_observations": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_ab/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
             note="AB FWMIS not publicly accessible.",
         ),
         "water_quality": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_ab/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
             runner=f"{_INGEST}:run_water_quality",
             label="AB water quality",
             note="Stub: no public API.",
@@ -65,19 +57,11 @@ PLUGIN = JurisdictionPlugin(
         ),
         "species_ranges": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_ab/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
         ),
         "geology": SourceSpec(
             status="planned",
-            licence="Not applicable — planned source, no data served",
-            url=(
-                "https://github.com/GuaiDev/fishdex/blob/master/src/ingest/jurisdictions/ca_ab/"
-                "plugin.py"
-            ),
+            licence="Licence not yet confirmed (no data served)",
         ),
         "benthic": SourceSpec(
             status="implemented",
