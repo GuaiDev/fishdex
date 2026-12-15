@@ -90,6 +90,7 @@ from src.api.request_limits import (  # noqa: E402
     require_text,
     sanitize_history,
 )
+from src.models.feedback import FeedbackRequest  # noqa: E402
 from src.models.pin import (  # noqa: E402
     PinCreate,
     PinLinkCreate,
@@ -1423,13 +1424,23 @@ def coverage_probe(
         conn.close()
 
 
+@app.post("/feedback", status_code=201)
+def submit_feedback(body: FeedbackRequest, user: UserContext = Depends(get_user_context)):
+    """Save feedback for the authenticated caller; only the operator can list it."""
+    from src.storage.database import get_db
+    from src.storage.feedback import create_feedback
+
+    db = get_db()
+    try:
+        feedback_id = create_feedback(db, user_id=user.user_id, **body.model_dump())
+        return {"id": feedback_id}
+    finally:
+        db.conn.close()
+
+
 @app.get("/admin/dashboard")
 def admin_dashboard(_: None = Depends(verify_api_key)):
-    """Admin usage dashboard: users, message volume, top queried locations,
-    tool call frequency, ingest coverage, catch-level stats (volume, species
-    mix, personal bests, catches per session), and an approximate
-    Sonnet-vs-Haiku API cost estimate. Protected by X-Api-Key.
-    """
+    """Operator dashboard protected by X-Api-Key; see build_dashboard for response fields."""
     from src.services.admin_dashboard import build_dashboard
     from src.storage.database import get_db
 

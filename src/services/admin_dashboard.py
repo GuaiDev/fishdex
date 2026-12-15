@@ -1,13 +1,13 @@
-"""Admin dashboard data — usage, tool activity, ingest coverage, catch-level
-stats, and a rough Sonnet-vs-Haiku API cost estimate.
+"""Read-only operator dashboard aggregation.
 
 Served behind GET /admin/dashboard (X-Api-Key protected, see src/api/main.py).
-Pure read-only aggregation over existing tables — no new schema.
 """
 
 from typing import Any
 
 from sqlite_utils.db import Database
+
+from src.storage.feedback import unread_feedback
 
 _DAY_WINDOWS = (7, 30)
 
@@ -26,6 +26,7 @@ def build_dashboard(db: Database) -> dict[str, Any]:
         "ingest_status": _ingest_status(db),
         "api_cost_estimate": _api_cost_estimate(db),
         "catch_stats": _catch_stats(db),
+        "unread_feedback": unread_feedback(db),
     }
 
 
