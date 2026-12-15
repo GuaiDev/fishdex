@@ -177,7 +177,6 @@ export async function logTripPhoto(trip, photo) {
 }
 
 // ── Personal map (pins). All of these need a token; the demo has no pins. ──
-export const pinLabels = () => request('/pins/labels');
 export const myPins = (signal) => request('/pins', { signal });
 export const pinDetail = (id) => request(`/pins/${id}`);
 export const createPin = (body) => request('/pins', { method: 'POST', body });
