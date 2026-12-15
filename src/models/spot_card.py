@@ -61,6 +61,8 @@ class CardSpecies(BaseModel):
     # a specimen or a casual record. Surveys come first.
     evidence: Literal["survey", "sighting"]
     cite: str  # "iNaturalist, 2024-06-03", ready to show in brackets
+    observer: str | None = None
+    observer_url: str | None = None
     note: str | None = None  # "Older record" when the date is a decade or more back
 
 

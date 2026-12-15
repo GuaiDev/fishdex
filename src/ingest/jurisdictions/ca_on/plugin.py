@@ -56,6 +56,7 @@ PLUGIN = JurisdictionPlugin(
         ),
         "fish_observations": SourceSpec(
             status="planned",
+            licence="Licence not yet confirmed (no data served)",
             note="Covered by global iNaturalist + GBIF; MNRF survey data is not public.",
         ),
         "water_quality": SourceSpec(
@@ -83,10 +84,13 @@ PLUGIN = JurisdictionPlugin(
             ttl_days=365,
             ttl_constant=f"{_ca_on}.regulations:_TTL_SECONDS",
             licence=_OGL_ON,
+            url="https://www.ontario.ca/page/fishing-ontario",
             note=f"MNRF annual regulations PDF. Run by `{_BY}`.",
         ),
         "species_ranges": SourceSpec(
             status="implemented",
+            licence="Compiled from COSEWIC, SARA and MNRF; no separate licence asserted",
+            url="https://www.canada.ca/en/environment-climate-change/services/species-risk-public-registry.html",
             area_scoped=False,
             note=f"Hardcoded range maps. Run by `{_BY}`.",
         ),
@@ -94,12 +98,16 @@ PLUGIN = JurisdictionPlugin(
             status="implemented",
             ttl_days=30,
             ttl_constant=f"{_ca_on}.benthic:_TTL",
+            licence="Open Government Licence – Canada",
+            url="https://cabin-rcba.ec.gc.ca/Cabin/opendata/cabin_study_data_mda02_1987-present.csv",
             note=f"CABIN (federal; filtered to ON). Run by `{_BY}`.",
         ),
         "geology": SourceSpec(
             status="implemented",
             ttl_days=365,
             ttl_constant=f"{_ca_on}.geology:_TTL",
+            licence=_OGL_ON,
+            url="https://www.geologyontario.mndm.gov.on.ca/mines/data/google/mrd128/polygons/doc.kml",
             note=f"MRD 128 surficial geology. Run by `{_BY}`.",
         ),
     },

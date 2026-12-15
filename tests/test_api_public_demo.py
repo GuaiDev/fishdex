@@ -15,6 +15,7 @@ from src.storage.database import get_db
 client = TestClient(app)
 
 PUBLIC_GETS = [
+    "/attributions",
     "/map/spots/labels",
     "/map/spots?tier=2",
     "/map/sections?tier=2",

@@ -111,6 +111,8 @@ export const onboardingQuestions = (base) => request('/onboarding/questions', { 
 export const signup = (base, code, username, answers) =>
   request('/auth/signup', { method: 'POST', base, token: '', body: { code, username, answers } });
 
+export const attributions = () => request('/attributions');
+
 export const mapLabels = () => request('/map/spots/labels');
 
 export function mapSections({ bbox, tier = 2, signal } = {}) {

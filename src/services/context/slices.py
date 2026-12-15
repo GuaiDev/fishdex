@@ -10,6 +10,7 @@ import json
 import logging
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import quote
 
 from sqlite_utils import Database
 
@@ -243,10 +244,27 @@ def _inat_records(
                     kind=ProvenanceKind.RECORD,
                     source=source,
                     date=str(getattr(o, "observed_on", "") or "") or None,
+                    **_observer_credit(o, source),
                 ),
             )
         )
     return out
+
+
+def _observer_credit(obs, source: str) -> dict[str, str]:
+    """The observer name and profile link for an iNaturalist record.
+
+    CC-BY and CC-BY-NC both require naming the creator, so the credit travels
+    with the record into every line that cites it. Other sources (surveys,
+    seed rows) carry no observer and get none.
+    """
+    login = getattr(obs, "observer", None)
+    if source != "iNaturalist" or not login:
+        return {}
+    return {
+        "observer": login,
+        "observer_url": f"https://www.inaturalist.org/people/{quote(login, safe='')}",
+    }
 
 
 def _gbif_records(db: Database, place: Place, species_filter: str | None) -> list[SpeciesRecord]:
