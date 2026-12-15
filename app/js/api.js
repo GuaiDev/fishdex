@@ -166,3 +166,6 @@ export function speciesImage(path) {
   if (!/^\/static\/species\/[A-Za-z0-9_.-]+$/.test(path)) return null;
   return conn.base + path;
 }
+
+export const sendFeedback = (text, page, requestId = null) =>
+  request('/feedback', { method: 'POST', body: { text, page, request_id: requestId } });
