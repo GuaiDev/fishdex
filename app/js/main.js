@@ -8,6 +8,7 @@ import { initChat } from './chat.js';
 import { initAttributions } from './attributions.js';
 import { initAccount } from './account.js';
 import { initDex } from './dex.js';
+import { initAttributions } from './attributions.js';
 import { renderQuestions } from './onboard.js';
 import { initTrips } from './trips.js';
 import { initFeedback } from './feedback.js';
@@ -192,6 +193,7 @@ async function start() {
     initAccount(panes.account, { connect: endSession });
     initDex(panes.dex, { goto });
     initTrips(panes.trips);
+    initAttributions(panes.attributions);
     route();
   }
   mapApi.reboot();
