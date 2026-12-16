@@ -194,7 +194,6 @@ async function start() {
     initAccount(panes.account, { connect: endSession });
     initDex(panes.dex, { goto });
     initTrips(panes.trips);
-    initDex(panes.dex, { goto });
     initAttributions(panes.attributions);
     route();
   }
