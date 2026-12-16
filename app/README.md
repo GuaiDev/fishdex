@@ -9,8 +9,6 @@ One app on top of the FishDex API, in the Lavish look. Plain files, no build ste
 | Trips | Live for signed-in users. Browse logged outings and open a trip to view its details or change its rating. |
 | Account | Live for signed-in users, opened from the name in the header. Shows your username and today's usage, links to attributions and the privacy note (the privacy page is not served yet), the feedback control, and the explore dial from `/profile` (marked "Set by you" when you set it; save or clear it here). Sign out calls `POST /auth/logout`, forgets the token and opens the connect dialog. A revoked token lands there too. Demo mode asks you to sign in. |
 | Dex | Live collection from `/fishdex`; see collection usage below. Keeps the nearby species strip. |
-| Trips | Live for signed-in users. Browse logged outings and open a trip to view its details or change its rating. |
-| Dex | Live collection from `/fishdex`; see collection usage below. Keeps the nearby species strip. |
 | Anglers, Theme | Unchanged Lavish mockups, sample data. Connected later. |
 
 What you pick on the map (a spot or a river) is shared state: it shows in the header, rides along as
@@ -35,13 +33,6 @@ catches without a recorded length say so.
 After logging and confirming a catch through the API, reload the app or reopen the Dex
 tab to refresh the collection. Logging is not yet available in this client. Demo mode
 keeps the nearby species records visible and asks you to sign in for your collection.
-
-Trips lists the latest 50 logged outings, newest logged first (not by outing date).
-An outing without recorded catches reads "no fish". Open one to see catches, the stored
-conditions snapshot, start and end times, notes, and a reflection when available; missing
-details are marked as unrecorded or unavailable. Choose a rating to save it, or "Not rated"
-to clear it. Saved ratings appear on reload. Refresh reloads the trips; demo mode asks you
-to sign in.
 
 ## Your collection
 
