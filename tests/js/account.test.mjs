@@ -25,8 +25,8 @@ const { initAccount } = await import('../../app/js/account.js');
 const base = 'https://fishdex.example';
 const profile = () => ({
   orientation: { value: 0.4, declared: { value: 0.7 } },
-  size_focus: { value: 0.2, inferred: { value: 0.2 } },
-  micro_focus: { value: 0.5 },
+  size_focus: { value: 0.2, inferred: { value: 0.2, weight: 3 } },
+  micro_focus: { value: 0.5, inferred: { value: 0.5, weight: 0 } },
   signals: { explore: { value: 0.8, declared: { value: 0.8 } } },
 });
 function setup(handler) {
