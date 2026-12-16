@@ -40,6 +40,7 @@ export function initChat(root) {
 
   let includePlace = true;
   let busy = false;
+  let generation = 0;
 
   if (api.isDemo()) {
     // No input, no model call: a labelled example answer and a way to sign in.
@@ -52,7 +53,7 @@ export function initChat(root) {
         h('div', { class: 'msg assistant' }, renderMarkdown(DEMO_EXAMPLE.a)));
     };
     drawDemo();
-    return { ask() {}, refreshUsage() {} };
+    return { ask() {}, refreshUsage() {}, reset() {} };
   }
 
   const turns = () => store.get().chat.turns;
@@ -120,8 +121,10 @@ export function initChat(root) {
     store.saveChat({ session, turns: [...chat.turns, { role: 'user', content: text, sent }] });
     input.value = '';
     busy = true; send.disabled = true; draw();
+    const mine = generation;
     try {
       const r = await api.chat(sent, history, session);
+      if (mine !== generation) return;
       session = r.session_id || session;
       // With no model key the server answers 200 with its own message and never adds an
       // assistant turn to `messages`. A real answer always ends the history; show the
@@ -132,6 +135,7 @@ export function initChat(root) {
         role: 'assistant', content: r.reply, tools: r.tool_calls || [], mode: r.mode, error: failed || null,
       }] });
     } catch (e) {
+      if (mine !== generation) return;
       store.saveChat({ session, turns: [...turns(), { role: 'assistant', content: e.message, error: true }] });
     }
     busy = false; send.disabled = false; draw(); refreshUsage();
@@ -151,6 +155,11 @@ export function initChat(root) {
   window.addEventListener('fishdex:screen', (e) => {
     if (e.detail === 'coach') { draw(); refreshUsage(); setTimeout(() => input.focus(), 0); }
   });
+  function reset() {
+    generation += 1;
+    busy = false; send.disabled = false; usage.textContent = '';
+    draw();
+  }
   draw();
-  return { ask, refreshUsage };
+  return { ask, refreshUsage, reset };
 }

@@ -45,6 +45,7 @@ export function initMap(root, { goto }) {
   let selectedId = null;
   let inflight = null;
   let booted = false;
+  let bootGen = 0;
   let kindLabel = (k) => titleCase(k);
 
   const setStatus = (msg) => { status.textContent = msg || ''; status.hidden = !msg; };
@@ -358,12 +359,15 @@ export function initMap(root, { goto }) {
 
   // ── boot ────────────────────────────────────────────────────────────────
   async function boot() {
+    const gen = ++bootGen;
     setStatus('Loading map…');
     try {
       labels = await api.mapLabels();
+      if (gen !== bootGen) return;
       kindLabel = (k) => (labels.kinds.find((x) => x.kind === k) || {}).chip || titleCase(k);
       drawChips();
       const all = await api.mapSections({ tier: 3 });
+      if (gen !== bootGen) return;
       const boxes = [...all.features, ...((all.labels && all.labels.features) || [])]
         .map((f) => f.properties.bbox).filter(Boolean);
       if (boxes.length) {
@@ -383,6 +387,7 @@ export function initMap(root, { goto }) {
       await refresh();
       if (!boxes.length) setStatus('This database has no map data yet. Build it with: make build-spots');
     } catch (e) {
+      if (gen !== bootGen) return;
       setStatus(e.message);
       booted = false;
     }
@@ -393,5 +398,7 @@ export function initMap(root, { goto }) {
     if (e.detail === 'map') setTimeout(() => map.invalidateSize(), 0);
   });
 
-  return { boot, reboot: () => { booted = false; return boot(); }, map };
+  const reboot = () => { booted = false; return boot(); };
+  const reset = () => { newToMe = false; drawChips(); return reboot(); };
+  return { boot, reboot, reset, map };
 }

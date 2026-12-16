@@ -7,7 +7,7 @@ export function initFeedback(header, { signIn }) {
   window.addEventListener('fishdex:screen', (event) => { page = event.detail; });
   const dialog = h('dialog', { 'aria-labelledby': 'feedback-title' });
   document.body.append(dialog);
-  const button = h('button', { type: 'button', class: 'feedback-button', onclick: () => {
+  const open = () => {
     if (api.isDemo()) { signIn(); return; }
     const submittedPage = page;
     const text = h('textarea', { required: true, maxlength: 4000, rows: 4 });
@@ -46,6 +46,9 @@ export function initFeedback(header, { signIn }) {
     h('label', null, 'Request ID (optional)', requestId), status, send, close));
     dialog.showModal();
     text.focus();
-  } }, 'Feedback');
+  };
+  const button = h('button', { type: 'button', class: 'feedback-button', onclick: open }, 'Feedback');
+  // The account screen asks for the same form; cancelling the event tells it the form took over.
+  window.addEventListener('fishdex:feedback', (event) => { event.preventDefault(); open(); });
   header.prepend(button);
 }
