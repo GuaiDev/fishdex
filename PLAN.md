@@ -47,7 +47,7 @@ What exists and works, in one paragraph each. The audits are longer; this is the
 
 **Species imagery.** A provenance-checked pipeline with 14 approved illustrations of 69 species; every other species gets one shared silhouette; a credits page is generated. Served by `/fishdex`, which hard-codes `CA-ON`.
 
-**Client.** `app/` is a plain static site (no framework): Map, Coach, Field guide (live strip plus an iframe mockup), and two sample tabs (Anglers, Theme). It calls only `/auth/me`, `/auth/signup`, the map routes and `/chat`. **There is no trip logging, no pins, no collection, no profile, no sign-out and no feedback in the client.** Link-token handling is fixed and tested (7 JS tests pass).
+**Client.** `app/` is a plain static site (no framework): Map, Coach, Trips, Dex (collection plus the live nearby-species strip), and two sample tabs (Anglers, Theme). It calls only `/auth/me`, `/auth/signup`, the map routes and `/chat`. **There is no trip logging, no pins, no collection, no profile, no sign-out and no feedback in the client.** Link-token handling is fixed and tested (7 JS tests pass).
 
 **Hosting.** Fly.io API (1 GB, auto-stop, zero minimum machines) plus a Vercel static site. **The hosted API has been unreachable (TLS handshake fails) since at least 2026-11-14; the Vercel page loads.** Railway was dropped on 2026-10-09; only comments mention it. Data reaches the host by copying the whole database file over SFTP, which would overwrite users. Backups are Fly's default daily volume snapshots with no restore drill.
 
@@ -461,10 +461,6 @@ Run on the hosted app from a phone on cellular, with a fresh invite code. Record
 | 2026-11-23 | P1.9 | done | https://github.com/GuaiDev/fishdex/pull/89 and https://github.com/GuaiDev/fishdex/pull/88 |
 | 2026-11-23 | P1.2 | in progress | `fly.toml` and `deploy/README.md` config committed (`min_machines_running = 1`, 2 GB); the 24-hour green-readiness check is still outstanding (captain, after deploy and P1.1) |
 | 2026-11-23 | P2.5 | done | `delete-user` (with `--dry-run`) and `export-user` in `src/cli/main.py`, helpers in `src/storage/ownership.py`; covered by `tests/test_operator_user_tools.py`; branch `fm/fishdex-beta-p2-operator-tools` |
-| 2026-12-08 | P3.2 | done | branch `fm/fishdex-beta-p3-trips`, commit `5813943`; PR pending |
-| 2026-12-08 | P5.1 | done | branch `fm/fishdex-beta-p5-attributions`; `GET /attributions` in `src/services/attributions.py`, observer credit on card record lines, `app/js/attributions.js` |
-| 2026-12-08 | P6.1 | done | branch `fm/fishdex-beta-p6-feedback`; authenticated feedback, unread dashboard section and shared header form; 51 focused Python tests and 13 JS tests pass; PR pending no-mistakes validation; browser target unavailable |
-| 2026-12-08 | P3.4 | done | branch `fm/fishdex-beta-p3-dex` (PR pending); collection usage in [app/README.md](app/README.md#your-collection) |
 | 2026-12-08 | P3.2 | done | branch `fm/fishdex-beta-p3-trips`, commit `5813943`; PR pending |
 | 2026-12-08 | P5.1 | done | branch `fm/fishdex-beta-p5-attributions`; `GET /attributions` in `src/services/attributions.py`, observer credit on card record lines, `app/js/attributions.js` |
 | 2026-12-08 | P6.1 | done | branch `fm/fishdex-beta-p6-feedback`; authenticated feedback, unread dashboard section and shared header form; 51 focused Python tests and 13 JS tests pass; PR pending no-mistakes validation; browser target unavailable |
