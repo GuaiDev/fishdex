@@ -187,3 +187,13 @@ body.demo .pane{ top:30px; }
 .dex-card.caught { border-color:var(--accent); }
 .dex-card.uncaught img { opacity:.65; }
 .dex-card h4 { font-size:18px; }
+/* Account stays reachable in the header; settings scroll above the phone tabs. */
+#pane-account{ overflow-y:auto; padding:24px 20px max(24px, env(safe-area-inset-bottom)); gap:16px; }
+.account > *{ width:100%; max-width:600px; margin-left:auto; margin-right:auto; }
+.account fieldset{ border:1px solid var(--line2); border-radius:14px; margin:16px 0; padding:16px; min-width:0; }
+.account input[type=range]{ width:100%; min-height:44px; accent-color:var(--accent); }
+.account .btn,.account a,.who button{ min-height:44px; }
+.account a{ display:inline-flex; align-items:center; }
+.account-actions,.account-links,.account-scale{ display:flex; gap:12px; flex-wrap:wrap; }
+.account-scale{ justify-content:space-between; font-size:13px; }
+.account-body > h3{ margin-top:20px; }

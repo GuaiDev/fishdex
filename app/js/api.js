@@ -166,3 +166,9 @@ export function speciesImage(path) {
   if (!/^\/static\/species\/[A-Za-z0-9_.-]+$/.test(path)) return null;
   return conn.base + path;
 }
+export const logout = () => request('/auth/logout', { method: 'POST' });
+export const profile = () => request('/profile');
+export const setDeclaredStyle = (key, value) => request(`/profile/declared/${encodeURIComponent(key)}`, {
+  method: 'PUT', body: { value, override: true },
+});
+export const clearDeclaredStyle = (key) => request(`/profile/declared/${encodeURIComponent(key)}`, { method: 'DELETE' });
