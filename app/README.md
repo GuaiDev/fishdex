@@ -34,19 +34,6 @@ After logging and confirming a catch through the API, reload the app or reopen t
 tab to refresh the collection. Logging is not yet available in this client. Demo mode
 keeps the nearby species records visible and asks you to sign in for your collection.
 
-## Your collection
-
-Open the Dex tab (`#dex`; old `#guide` links also open it) after signing in. It groups
-the regional species pool and your confirmed catches by family, with completion counts.
-Uncaught species show silhouettes even when an illustration is available. A confirmed
-catch shows your photo first, then an approved illustration if the photo is missing or
-unavailable, then the shared silhouette. Personal best lengths display in centimetres;
-catches without a recorded length say so.
-
-After logging and confirming a catch through the API, reload the app or reopen the Dex
-tab to refresh the collection. Logging is not yet available in this client. Demo mode
-keeps the nearby species records visible and asks you to sign in for your collection.
-
 ## Run it
 
 ```
