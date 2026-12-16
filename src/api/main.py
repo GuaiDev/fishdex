@@ -1197,7 +1197,7 @@ def get_sessions(request: Request, user: UserContext = Depends(get_user_context)
                     "started_at": r[11],
                     "ended_at": r[12],
                     # "What this outing tells us"; null when none was written.
-                    "reflection": r[13],
+                    "reflection": r[14],
                     # The pins this trip's stops link to, with the trip's
                     # rating at each (per pin on a multi-pin trip).
                     "pins": pins_by_session.get(r[0], []),
