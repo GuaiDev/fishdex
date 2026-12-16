@@ -60,7 +60,7 @@ export function initAccount(root, { connect }) {
           const reading = key === 'signal:explore' ? profile.signals?.explore : profile[key];
           const declared = reading?.declared;
           const source = h('p', { class: 'muted small' }, declared ? 'Set by you' :
-            reading?.inferred ? 'INFERENCE — from your logged trips' : 'No preference recorded yet');
+            reading?.inferred?.weight > 0 ? 'INFERENCE — from your logged trips' : 'No preference recorded yet');
           const input = h('input', { type: 'range', min: 0, max: 1, step: 0.01,
             value: declared?.value ?? reading?.value ?? 0.5, 'aria-label': label });
           const value = h('output', null, `${Math.round(Number(input.value) * 100)}%`);

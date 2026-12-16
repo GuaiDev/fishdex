@@ -181,11 +181,12 @@ function setUser(u) {
 
 let started = false;
 let mapApi = null;
+let chatApi = null;
 async function start() {
   if (!started) {
     started = true;
     mapApi = initMap(panes.map, { goto });
-    initChat(panes.coach);
+    chatApi = initChat(panes.coach);
     initTrips(panes.trips);
     initGuide(panes.guide, { goto });
     initAttributions(panes.attributions);
@@ -197,6 +198,8 @@ async function start() {
 
 function endSession(message) {
   store.set({ place: null, chat: { session: null, turns: [] } });
+  chatApi?.reset();
+  mapApi?.reset();
   setUser(null);
   showConnect(message);
 }
@@ -217,7 +220,7 @@ async function init() {
     setUser(await api.me());
     start();
   } catch (e) {
-    route();
+    if (e.status === 401) start(); else route();
     if (e.status !== 401) showConnect(e.message);
   }
 }
