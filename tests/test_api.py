@@ -653,19 +653,30 @@ def test_log_trip_selected_location_is_authoritative(
     monkeypatch.setattr("src.services.trip_logger._enrich_conditions", lambda *a, **k: None)
     monkeypatch.setattr("src.services.trip_logger._photo_species_candidates", lambda *a, **k: None)
     monkeypatch.setattr(photo_storage, "PHOTOS_DIR", tmp_path / "photos")
-    parsed = {"date": "2026-06-01", "stops": [] if empty_parse else [{
-        "location_text": "Bronte Creek below the bridge",
-        "location_name": "Bronte Creek",
-        "lat": 43.4, "lng": -79.6, "ohn_segment_id": 99,
-        "species_caught": ["creek chub", "rainbow darter"],
-        "was_productive": True,
-    }]}
+    parsed = {
+        "date": "2026-06-01",
+        "stops": []
+        if empty_parse
+        else [
+            {
+                "location_text": "Bronte Creek below the bridge",
+                "location_name": "Bronte Creek",
+                "lat": 43.4,
+                "lng": -79.6,
+                "ohn_segment_id": 99,
+                "species_caught": ["creek chub", "rainbow darter"],
+                "was_productive": True,
+            }
+        ],
+    }
     fields = {
         "text": "Went fishing. Fished Bronte Creek below the bridge.",
-        "selected_lat": 43.45, "selected_lng": -79.72, "selected_name": "Selected point",
-        "catches_json": "[]" if empty_parse else (
-            '[{"species":"creek chub","count":2},{"species":"rainbow darter","count":1}]'
-        ),
+        "selected_lat": 43.45,
+        "selected_lng": -79.72,
+        "selected_name": "Selected point",
+        "catches_json": "[]"
+        if empty_parse
+        else ('[{"species":"creek chub","count":2},{"species":"rainbow darter","count":1}]'),
     }
     headers = _apikey_headers(monkeypatch)
     with patch("src.services.trip_parser.parse_session_from_text", return_value=parsed):
@@ -677,7 +688,9 @@ def test_log_trip_selected_location_is_authoritative(
             image = io.BytesIO()
             Image.new("RGB", (2, 2)).save(image, format="PNG")
             response = client.post(
-                "/log-trip/photo", data=fields, headers=headers,
+                "/log-trip/photo",
+                data=fields,
+                headers=headers,
                 files={"photo": ("water.png", image.getvalue(), "image/png")},
             )
         else:
@@ -720,10 +733,14 @@ def test_structured_trip_persists_without_text_parser(monkeypatch, tmp_path, wit
     monkeypatch.setattr("src.services.trip_logger._enrich_conditions", lambda *a, **k: None)
     monkeypatch.setattr("src.services.trip_logger._photo_species_candidates", lambda *a, **k: None)
     monkeypatch.setattr(photo_storage, "PHOTOS_DIR", tmp_path / "photos")
-    catches = [] if blank else [
-        {"species": "Creek Chub", "count": 2, "biggest_size_cm": 14.5, "source": "detailed"},
-        {"species": "Rainbow Darter", "count": 1, "source": "detailed"},
-    ]
+    catches = (
+        []
+        if blank
+        else [
+            {"species": "Creek Chub", "count": 2, "biggest_size_cm": 14.5, "source": "detailed"},
+            {"species": "Rainbow Darter", "count": 1, "source": "detailed"},
+        ]
+    )
     fields = {
         "catches_json": json.dumps(catches),
         "notes": "Fished Bronte Creek below the bridge.",
@@ -743,7 +760,9 @@ def test_structured_trip_persists_without_text_parser(monkeypatch, tmp_path, wit
         image = io.BytesIO()
         Image.new("RGB", (2, 2)).save(image, format="PNG")
         response = client.post(
-            "/log-trip/photo", data=fields, headers=headers,
+            "/log-trip/photo",
+            data=fields,
+            headers=headers,
             files={"photo": ("catch.png", image.getvalue(), "image/png")},
         )
     else:
@@ -762,7 +781,10 @@ def test_structured_trip_persists_without_text_parser(monkeypatch, tmp_path, wit
         stop = next(db["stops"].rows_where("session_id = ?", [result["session_id"]]))
         assert (stop["lat"], stop["lng"]) == (43.45, -79.72)
         assert bool(stop["was_productive"]) is not blank
-        assert json.loads(stop["species_caught"]) == [catch["species"] for catch in catches]
+        # Only confirmed species are projected; with a photo the catches are
+        # pending vision suggestions until the user confirms them.
+        expected_species = [] if with_photo else [catch["species"] for catch in catches]
+        assert json.loads(stop["species_caught"]) == expected_species
         rows = list(db["catches"].rows_where("session_id = ?", [result["session_id"]]))
         assert len(rows) == len(catches)
         by_species = {row["species"]: row for row in rows}
@@ -782,7 +804,7 @@ def test_structured_trip_persists_without_text_parser(monkeypatch, tmp_path, wit
     logged = next(s for s in sessions if s["id"] == result["session_id"])
     assert logged["notes"] == fields["notes"]
     assert len(logged["catches"]) == len(catches)
-    assert set(logged["species_caught"]) == {catch["species"] for catch in catches}
+    assert set(logged["species_caught"]) == set(expected_species)
     assert len(result["pending_catches"]) == (len(catches) if with_photo else 0)
     if with_photo and not blank:
         photo_response = client.get(result["photo_url"], headers=headers)
@@ -802,6 +824,8 @@ def test_structured_trip_persists_without_text_parser(monkeypatch, tmp_path, wit
 @pytest.mark.parametrize("catches_json", ["not json", "{}", "[null]"])
 def test_structured_trip_rejects_invalid_catches_without_text(monkeypatch, catches_json):
     response = client.post(
-        "/log-trip", json={"catches_json": catches_json}, headers=_apikey_headers(monkeypatch),
+        "/log-trip",
+        json={"catches_json": catches_json},
+        headers=_apikey_headers(monkeypatch),
     )
     assert response.status_code == 400
