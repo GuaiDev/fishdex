@@ -1,7 +1,7 @@
 // Explore map: real Leaflet map on OpenStreetMap tiles, drawing live /map/* data.
 // Rivers and lakes come from /map/sections, spots from /map/spots, and a tap opens
 // /map/spots/{id} (the card). Selecting anything writes it to the shared store, which
-// is how the field guide and the coach know what the angler is looking at.
+// is how the Dex's nearby records strip and the coach know what the angler is looking at.
 
 import * as api from './api.js';
 import * as store from './store.js';
