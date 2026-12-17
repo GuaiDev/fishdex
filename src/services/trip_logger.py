@@ -562,14 +562,14 @@ def log_session(
                 }
             )
 
-        if stop_structured:
+        if stop_structured and text_free:
             stop["species_caught"] = list(
                 dict.fromkeys(
                     row["species"]
                     for row in db_conn["catches"].rows_where(
                         "stop_id = ? AND user_id = ?", [stop_id, user_id], order_by="id"
                     )
-                    if row["species"]
+                    if row["species_confirmed"] and row["species"] != "unidentified sp."
                 )
             )
             db_conn.execute(
