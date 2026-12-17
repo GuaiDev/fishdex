@@ -811,9 +811,13 @@ def _trip_input(text: object, notes: object, catches_json: str | None) -> tuple[
         try:
             entries = json.loads(catches_json)
         except (json.JSONDecodeError, TypeError) as exc:
-            raise HTTPException(status_code=400, detail="'catches_json' must be a JSON array") from exc
+            raise HTTPException(
+                status_code=400, detail="'catches_json' must be a JSON array"
+            ) from exc
         if not isinstance(entries, list) or any(not isinstance(entry, dict) for entry in entries):
-            raise HTTPException(status_code=400, detail="'catches_json' must be an array of objects")
+            raise HTTPException(
+                status_code=400, detail="'catches_json' must be an array of objects"
+            )
         text = ""
     notes = require_text(notes, "notes", MAX_LOG_TEXT_CHARS) if notes not in (None, "") else ""
     return text, notes
@@ -869,17 +873,19 @@ def _log_trip_core(
             or not -90 <= selected_lat <= 90
             or not -180 <= selected_lng <= 180
         ):
-            raise HTTPException(status_code=400, detail="Selected location requires valid coordinates")
+            raise HTTPException(
+                status_code=400, detail="Selected location requires valid coordinates"
+            )
 
     db = get_db()
     structured_catches = _normalize_structured_catches(catches_json, extra_photos)
     if text:
         parsed = parse_session_from_text(text, db, user_id=user.user_id)
     else:
-        from datetime import datetime, timezone
+        from datetime import UTC, datetime
 
         parsed = {
-            "date": datetime.now(timezone.utc).date().isoformat(),
+            "date": datetime.now(UTC).date().isoformat(),
             "overall_notes": notes,
             "stops": [{"species_caught": [], "was_productive": bool(structured_catches)}],
         }
@@ -1068,7 +1074,8 @@ def log_trip_with_photo(
     """Log a fishing trip with an actual photo file (multipart/form-data).
 
     Form fields: text (optional with catches_json), notes (optional),
-    photo (required file — the session/first-stop photo, unchanged), photo_lat/photo_lng/photo_taken_at (optional,
+    photo (required file — the session/first-stop photo, unchanged),
+    photo_lat/photo_lng/photo_taken_at (optional,
     client-extracted EXIF/device-location fallback), catches_json (optional,
     see /log-trip's docstring), photos[] (optional, additive — extra photo
     files, one per catches_json entry by index position; the multi-catch

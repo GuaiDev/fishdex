@@ -270,7 +270,7 @@ def test_log_trip_photo_requires_text_field(monkeypatch):
         files={"photo": ("catch.jpg", buf.getvalue(), "image/jpeg")},
         headers=headers,
     )
-    assert response.status_code == 422
+    assert response.status_code == 400
 
 
 def test_log_trip_photo_saves_file_and_logs_session(monkeypatch, tmp_path):
@@ -641,7 +641,9 @@ def test_log_trip_malformed_catches_json_degrades_gracefully(monkeypatch):
 
 @pytest.mark.parametrize("with_photo", [False, True])
 @pytest.mark.parametrize("empty_parse", [False, True])
-def test_log_trip_selected_location_is_authoritative(monkeypatch, tmp_path, with_photo, empty_parse):
+def test_log_trip_selected_location_is_authoritative(
+    monkeypatch, tmp_path, with_photo, empty_parse
+):
     from unittest.mock import patch
 
     from src.services import photo_storage
