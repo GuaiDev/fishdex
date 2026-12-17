@@ -826,3 +826,59 @@ def test_non_fast_tally_no_species_no_photo_still_skipped(db_conn):
     catches = get_catches_for_session(db_conn, result["session_id"])
     assert catches == []
     assert result["pending_catches"] == []
+
+
+def _typed_smallmouth_session(tmp_path):
+    from PIL import Image
+
+    photo_path = tmp_path / "fish.jpg"
+    Image.new("RGB", (10, 10)).save(photo_path)
+    parsed = {
+        "date": "2026-07-19",
+        "stops": [
+            {
+                "location_text": "Sixteen Mile Creek",
+                "species_caught": [],
+                "photo_path": str(photo_path),
+                "photo_url": "/photos/shared.jpg",
+            }
+        ],
+    }
+    structured = [
+        {
+            "species": "Smallmouth Bass",
+            "count": 1,
+            "biggest_size_cm": None,
+            "bait": None,
+            "photo_path": None,
+            "photo_url": None,
+            "source": "detailed",
+        }
+    ]
+    return parsed, structured
+
+
+def test_typed_species_with_shared_stop_photo_stays_confirmed(db_conn, tmp_path):
+    from src.services.trip_logger import log_session
+    from src.storage.catches import get_catches_for_session
+
+    parsed, structured = _typed_smallmouth_session(tmp_path)
+    result = log_session(parsed, db_conn, user_id=1, structured_catches=structured)
+
+    (catch,) = get_catches_for_session(db_conn, result["session_id"])
+    assert catch["species"] == "Smallmouth Bass"
+    assert catch["species_confirmed"] == 1
+    assert catch["photo_url"] is None
+    assert result["pending_catches"] == []
+
+
+def test_text_free_named_catch_keeps_shared_stop_photo(db_conn, tmp_path):
+    from src.services.trip_logger import log_session
+    from src.storage.catches import get_catches_for_session
+
+    parsed, structured = _typed_smallmouth_session(tmp_path)
+    result = log_session(parsed, db_conn, user_id=1, structured_catches=structured, text_free=True)
+
+    (catch,) = get_catches_for_session(db_conn, result["session_id"])
+    assert catch["species"] == "Smallmouth Bass"
+    assert catch["photo_url"] == "/photos/shared.jpg"

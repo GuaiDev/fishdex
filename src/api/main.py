@@ -952,6 +952,7 @@ def _log_trip_core(
         fallback_photo_path=photo_path,
         started_at=started_at,
         ended_at=ended_at,
+        text_free=not text,
     )
 
     # Re-query session_conditions rather than passing log_session's internal

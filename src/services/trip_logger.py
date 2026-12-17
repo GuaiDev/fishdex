@@ -247,6 +247,7 @@ def log_session(
     fallback_photo_path: str | None = None,
     started_at: str | None = None,
     ended_at: str | None = None,
+    text_free: bool = False,
 ) -> dict:
     """Insert a parsed session and all its stops into the database.
 
@@ -411,8 +412,24 @@ def log_session(
                 catch_photo_url = sc.get("photo_url")
                 catch_vision = _photo_species_candidates(db_conn, sc_photo_path, user_id)
             elif matched_nl_species or (
-                stop.get("photo_path") and sc.get("source") != "fast_tally"
+                (not sc.get("species") or text_free)
+                and stop.get("photo_path")
+                and sc.get("source") != "fast_tally"
             ):
+                # Either an NL match, or (the "let vision suggest it" card)
+                # no typed species at all — either way this catch has no
+                # photo of its own, so it rides on the stop's shared photo
+                # instead of falling through to the no-photo/no-species
+                # branch below and losing count/size/bait. text_free (the
+                # structured Log screen, which sends no text) widens this to
+                # named catches so their upload stays attached; callers that
+                # send text keep a typed species confirmed. Fast-tally taps
+                # are excluded here even when untagged: they're anonymous by
+                # design, and a session can contain several of them
+                # alongside one unrelated detailed photo card — letting all
+                # of them ride that one photo would mis-attach a vision
+                # guess to fish that were never in that photo. See
+                # test_fast_tally_does_not_ride_unrelated_stop_photo.
                 catch_photo_path = stop.get("photo_path")
                 catch_photo_url = stop.get("photo_url")
                 catch_vision = vision_result
