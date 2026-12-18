@@ -2263,6 +2263,20 @@ def migrate_feedback(db: Database) -> None:
     db.conn.commit()
 
 
+def migrate_sessions_reflection(db: Database) -> None:
+    """Add the column that holds a trip's reflection text. Idempotent.
+
+    NULL means no reflection was stored: the model call failed, the trip
+    predates the feature, or it was logged by a path that does not reflect.
+    Nothing is backfilled; a reflection is written once, when the trip is logged.
+    """
+    if "sessions" not in db.table_names():
+        return
+    if "reflection" not in {c.name for c in db["sessions"].columns}:
+        db.execute("ALTER TABLE sessions ADD COLUMN reflection TEXT")
+    db.conn.commit()
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline_schema", _create_baseline_schema),
     Migration(2, "catches_species_confirmation", migrate_catches_species_confirmation),
@@ -2304,6 +2318,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(34, "hash_session_tokens", migrate_hash_session_tokens),
     Migration(35, "exposures", migrate_exposures),
     Migration(36, "feedback", migrate_feedback),
+    Migration(37, "sessions_reflection", migrate_sessions_reflection),
 )
 
 assert [m.version for m in MIGRATIONS] == list(range(1, len(MIGRATIONS) + 1))

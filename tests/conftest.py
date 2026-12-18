@@ -163,6 +163,21 @@ def _llm_ledger_in_tmp(monkeypatch, tmp_path, db_factory):
     monkeypatch.setattr(ledger, "_open_db", _open)
 
 
+@pytest.fixture(autouse=True)
+def _no_live_model(monkeypatch):
+    """No test reaches the Anthropic API by accident.
+
+    /log-trip now makes a model call (the trip reflection), so a test that logs a
+    trip on a machine with a key set would otherwise spend money. A test that wants
+    a model installs its own client after this runs.
+    """
+
+    def _refuse():
+        raise RuntimeError("tests make no live model calls")
+
+    monkeypatch.setattr("src.llm.client.get_client", _refuse)
+
+
 @pytest.fixture(scope="session", autouse=True)
 def _tenancy_connections():
     """Instrument module/session fixtures too; enforce only during requests."""
