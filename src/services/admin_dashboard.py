@@ -3,6 +3,9 @@
 Served behind GET /admin/dashboard (X-Api-Key protected, see src/api/main.py).
 """
 
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from sqlite_utils.db import Database
@@ -28,6 +31,64 @@ def build_dashboard(db: Database) -> dict[str, Any]:
         "catch_stats": _catch_stats(db),
         "unread_feedback": unread_feedback(db),
     }
+
+
+def build_beta_status(db: Database) -> dict[str, Any]:
+    """Small operator snapshot; sessions count when they were logged, across users."""
+    users = list(db.query("SELECT username, last_seen_at FROM users ORDER BY id"))
+    sessions = db.execute(
+        "SELECT COUNT(*) FROM sessions WHERE datetime(created_at) "
+        "BETWEEN datetime('now', '-7 days') AND datetime('now')"
+    ).fetchone()[0]
+    spend, unpriced = db.execute(
+        "SELECT COALESCE(SUM(est_usd), 0), COUNT(*) - COUNT(est_usd) FROM llm_usage "
+        "WHERE datetime(ts) BETWEEN datetime('now', '-7 days') AND datetime('now')"
+    ).fetchone()
+    latest = next(
+        db.query("SELECT * FROM ingest_runs ORDER BY julianday(started_at) DESC, id DESC LIMIT 1"),
+        None,
+    )
+    unread = db.execute("SELECT COUNT(*) FROM feedback WHERE read_at IS NULL").fetchone()[0]
+    return {
+        "users": users,
+        "sessions_7_days": sessions,
+        "estimated_usd_7_days": spend,
+        "unpriced_calls_7_days": unpriced,
+        "unread_feedback": unread,
+        "last_ingest_run": latest,
+    }
+
+
+def count_recent_5xx(log_file: Path | None, *, now: datetime | None = None) -> int | None:
+    """Count timestamped JSON http_request lines, as emitted by the API.
+
+    None means local logs are unavailable, never a measured zero.
+    """
+    if log_file is None:
+        return None
+    now = now or datetime.now(UTC)
+    cutoff = now - timedelta(days=1)
+    count = 0
+    try:
+        with log_file.open(encoding="utf-8") as logs:
+            for line in logs:
+                try:
+                    record = json.loads(line)
+                    if not isinstance(record, dict) or record.get("message") != "http_request":
+                        continue
+                    status = record.get("status")
+                    if not isinstance(status, int) or not 500 <= status < 600:
+                        continue
+                    timestamp = datetime.fromisoformat(record["timestamp"])
+                    if timestamp.tzinfo is None:
+                        continue
+                    if cutoff <= timestamp <= now:
+                        count += 1
+                except (ValueError, KeyError, TypeError):
+                    continue
+    except (OSError, UnicodeError):
+        return None
+    return count
 
 
 def _user_stats(db: Database) -> dict[str, Any]:
