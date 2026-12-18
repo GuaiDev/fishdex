@@ -3,8 +3,10 @@ Retroactively enrich historical sessions that have coordinates but no
 conditions data. Fetches weather from Open-Meteo archive API and water
 quality from local PWQMN data.
 
-Usage: uv run python scripts/enrich_historical_sessions.py [--dry-run]
+Usage: uv run python scripts/historical/enrich_historical_sessions.py [--dry-run]
 """
+
+# ruff: noqa: E402, I001  (sys.path edits must precede imports)
 import sys
 import argparse
 from datetime import datetime
@@ -16,15 +18,17 @@ from services.trip_enrichment_conditions import enrich_session_conditions
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dry-run", action="store_true",
-                        help="Show what would be enriched without doing it")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Show what would be enriched without doing it"
+    )
     args = parser.parse_args()
 
     db = get_db()
     ensure_schema(db)
 
     # Auto-discover sessions with coordinates but no conditions
-    rows = list(db.execute("""
+    rows = list(
+        db.execute("""
         SELECT DISTINCT s.id, s.date, s.date_approx,
                st.lat, st.lng, st.photo_lat, st.photo_lng,
                st.photo_taken_at, st.location_name, st.location_text
@@ -34,7 +38,8 @@ def main():
         WHERE sc.session_id IS NULL
           AND (st.lat IS NOT NULL OR st.photo_lat IS NOT NULL)
         ORDER BY s.id
-    """).fetchall())
+    """).fetchall()
+    )
 
     if not rows:
         print("All sessions with coordinates are already enriched.")
@@ -45,8 +50,18 @@ def main():
     print("-" * 75)
 
     for r in rows:
-        sid, date_str, date_approx, lat, lng, photo_lat, photo_lng, \
-            photo_taken_at, loc_name, loc_text = r
+        (
+            sid,
+            date_str,
+            date_approx,
+            lat,
+            lng,
+            photo_lat,
+            photo_lng,
+            photo_taken_at,
+            loc_name,
+            loc_text,
+        ) = r
 
         use_lat = photo_lat or lat
         use_lng = photo_lng or lng
@@ -63,8 +78,18 @@ def main():
     failed = 0
 
     for r in rows:
-        sid, date_str, date_approx, lat, lng, photo_lat, photo_lng, \
-            photo_taken_at, loc_name, loc_text = r
+        (
+            sid,
+            date_str,
+            date_approx,
+            lat,
+            lng,
+            photo_lat,
+            photo_lng,
+            photo_taken_at,
+            loc_name,
+            loc_text,
+        ) = r
 
         use_lat = photo_lat or lat
         use_lng = photo_lng or lng
@@ -74,9 +99,7 @@ def main():
         dt = None
         if photo_taken_at:
             try:
-                dt = datetime.fromisoformat(
-                    photo_taken_at.replace("Z", "+00:00")
-                )
+                dt = datetime.fromisoformat(photo_taken_at.replace("Z", "+00:00"))
             except Exception:
                 pass
 
@@ -95,7 +118,11 @@ def main():
 
         try:
             result = enrich_session_conditions(
-                db, sid, use_lat, use_lng, dt,
+                db,
+                sid,
+                use_lat,
+                use_lng,
+                dt,
                 timeout_seconds=10.0,
                 user_id=1,  # the captain's sessions
             )
@@ -105,8 +132,7 @@ def main():
                 flag = anomaly.get("anomaly_flag", "")
                 temp = weather.get("air_temp_c")
                 pressure = weather.get("pressure_hpa")
-                print(f"  ✓ Session {sid} ({loc[:30]}) — "
-                      f"{temp}°C, {pressure}hPa, {flag}")
+                print(f"  ✓ Session {sid} ({loc[:30]}) — {temp}°C, {pressure}hPa, {flag}")
                 success += 1
             else:
                 print(f"  ✗ Session {sid} — not stored: {result}")
@@ -116,9 +142,11 @@ def main():
             failed += 1
 
     print(f"\nDone: {success} enriched, {failed} failed/skipped.")
-    print("Run 'sqlite3 data/fishing.db "
-          "\"SELECT session_id, air_temp_c, pressure_hpa, anomaly_flag "
-          "FROM session_conditions ORDER BY session_id;\"' to verify.")
+    print(
+        "Run 'sqlite3 data/fishing.db "
+        '"SELECT session_id, air_temp_c, pressure_hpa, anomaly_flag '
+        "FROM session_conditions ORDER BY session_id;\"' to verify."
+    )
 
 
 if __name__ == "__main__":

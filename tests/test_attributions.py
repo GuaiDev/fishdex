@@ -19,6 +19,8 @@ def test_every_registered_plugin_source_appears_with_its_licence_and_url():
     entries = {entry.name: entry for entry in attributions()}
     for plugin in all_plugins():
         for key, spec in plugin.sources.items():
+            if spec.status == "disabled":
+                continue
             name = f"{plugin.name}: {(spec.label or key).replace('_', ' ')}"
             assert name in entries, f"{plugin.code} source {key} is not credited"
             entry = entries[name]

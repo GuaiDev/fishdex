@@ -112,7 +112,7 @@ def migrate(dry_run: bool = False) -> None:
     print(f"\nMigration {'(dry run) ' if dry_run else ''}complete:")
     print(f"  {sessions_created} sessions created")
     print(f"  {stops_created} stops created")
-    print(f"  0 rows flagged/skipped")
+    print("  0 rows flagged/skipped")
 
 
 if __name__ == "__main__":

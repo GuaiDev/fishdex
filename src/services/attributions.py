@@ -101,6 +101,8 @@ def _plugin_sources() -> list[Attribution]:
     out: list[Attribution] = []
     for plugin in all_plugins():
         for key, spec in plugin.sources.items():
+            if spec.status == "disabled":
+                continue  # serves no data, so there is nothing to credit
             label = f"{plugin.name}: {(spec.label or key).replace('_', ' ')}"
             used = _USED_FOR.get(key, key.replace("_", " "))
             if spec.status == "planned":
