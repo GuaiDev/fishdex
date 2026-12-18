@@ -19,4 +19,3 @@ def test_privacy_is_public_html_without_database_access(monkeypatch):
     assert "Anthropic" in response.text
     assert "GPS tags" in response.text
     assert "operator" in response.text
-
