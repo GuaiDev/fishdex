@@ -441,7 +441,6 @@ Run on the hosted app from a phone on cellular, with a fresh invite code. Record
 | 2026-11-17 | P0.1, P0.2 | in progress | PR #66 and PR #63 open, checks passing |
 | 2026-11-17 | P0.3, P0.4 | in progress | branches `fm/fishdex-arch-t9-test-speed`, `fm/fishdex-arch-t3-spatial-index` |
 | 2026-11-17 | suite | measured | full suite at `5d5c979`: 2,831 passed, 4 skipped, 0 failed in 4 min 19 s (NixOS `LD_LIBRARY_PATH` workaround plus a scratch plugin setting `synchronous=OFF` on test DBs; the T9 branch makes that plugin unnecessary); `make lint` clean; JS link tests 7/7 |
-| 2026-11-19 | P0.5, P0.6 | done | branch `fm/fishdex-beta-p0-record`; PR link added at ship |
 | 2026-11-19 | P1.8 | done | Owner-only photo route and 40-million-pixel upload cap; acceptance cases covered in `tests/test_api.py` and `tests/test_photo_storage.py`; branch `fm/fishdex-beta-p1-photos-auth` (PR pending validation handoff) |
 | 2026-11-19 | P1.12 | done | branch `fm/fishdex-beta-p1-explore-cache`; one read for two calls asserted in `tests/test_services_untapped_potential.py` |
 | 2026-11-20 | DL-21 | added | Captain adopted this plan for all later work |
