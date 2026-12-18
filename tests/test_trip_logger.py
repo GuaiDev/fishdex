@@ -826,3 +826,129 @@ def test_non_fast_tally_no_species_no_photo_still_skipped(db_conn):
     catches = get_catches_for_session(db_conn, result["session_id"])
     assert catches == []
     assert result["pending_catches"] == []
+
+
+def _typed_smallmouth_session(tmp_path):
+    from PIL import Image
+
+    photo_path = tmp_path / "fish.jpg"
+    Image.new("RGB", (10, 10)).save(photo_path)
+    parsed = {
+        "date": "2026-07-19",
+        "stops": [
+            {
+                "location_text": "Sixteen Mile Creek",
+                "species_caught": [],
+                "photo_path": str(photo_path),
+                "photo_url": "/photos/shared.jpg",
+            }
+        ],
+    }
+    structured = [
+        {
+            "species": "Smallmouth Bass",
+            "count": 1,
+            "biggest_size_cm": None,
+            "bait": None,
+            "photo_path": None,
+            "photo_url": None,
+            "source": "detailed",
+        }
+    ]
+    return parsed, structured
+
+
+def test_typed_species_with_shared_stop_photo_stays_confirmed(db_conn, tmp_path):
+    from src.services.trip_logger import log_session
+    from src.storage.catches import get_catches_for_session
+
+    parsed, structured = _typed_smallmouth_session(tmp_path)
+    result = log_session(parsed, db_conn, user_id=1, structured_catches=structured)
+
+    (catch,) = get_catches_for_session(db_conn, result["session_id"])
+    assert catch["species"] == "Smallmouth Bass"
+    assert catch["species_confirmed"] == 1
+    assert catch["photo_url"] is None
+    assert result["pending_catches"] == []
+
+
+def test_text_free_named_catch_keeps_shared_stop_photo(db_conn, tmp_path):
+    from src.services.trip_logger import log_session
+    from src.storage.catches import get_catches_for_session
+
+    parsed, structured = _typed_smallmouth_session(tmp_path)
+    result = log_session(parsed, db_conn, user_id=1, structured_catches=structured, text_free=True)
+
+    (catch,) = get_catches_for_session(db_conn, result["session_id"])
+    assert catch["species"] == "Smallmouth Bass"
+    assert catch["photo_url"] == "/photos/shared.jpg"
+
+
+def _stop_species(db_conn, session_id):
+    import json
+
+    (row,) = db_conn["stops"].rows_where("session_id = ?", [session_id])
+    return json.loads(row["species_caught"])
+
+
+def _plain_parsed():
+    return {"date": "2026-07-19", "stops": [{"location_text": "Creek", "species_caught": []}]}
+
+
+def _catch(species, source="detailed"):
+    return {
+        "species": species,
+        "count": 1,
+        "biggest_size_cm": None,
+        "bait": None,
+        "photo_path": None,
+        "photo_url": None,
+        "source": source,
+    }
+
+
+def test_text_free_projects_only_confirmed_identified_species(db_conn):
+    from src.services.trip_logger import log_session
+
+    result = log_session(
+        _plain_parsed(),
+        db_conn,
+        user_id=1,
+        structured_catches=[
+            _catch("Creek Chub"),
+            _catch("Rainbow Darter"),
+            _catch(None, "fast_tally"),
+        ],
+        text_free=True,
+    )
+    assert _stop_species(db_conn, result["session_id"]) == ["Creek Chub", "Rainbow Darter"]
+
+
+def test_text_free_fast_tally_only_stores_empty_species_caught(db_conn):
+    from src.services.trip_logger import log_session
+
+    result = log_session(
+        _plain_parsed(),
+        db_conn,
+        user_id=1,
+        structured_catches=[_catch(None, "fast_tally")],
+        text_free=True,
+    )
+    assert _stop_species(db_conn, result["session_id"]) == []
+
+
+def test_text_free_unconfirmed_photo_species_not_projected(db_conn, tmp_path):
+    from src.services.trip_logger import log_session
+
+    parsed, structured = _typed_smallmouth_session(tmp_path)
+    result = log_session(parsed, db_conn, user_id=1, structured_catches=structured, text_free=True)
+    assert _stop_species(db_conn, result["session_id"]) == []
+
+
+def test_text_callers_keep_parsed_species_caught(db_conn):
+    from src.services.trip_logger import log_session
+
+    parsed = _plain_parsed()
+    parsed["stops"][0]["species_caught"] = ["Walleye"]
+    result = log_session(parsed, db_conn, user_id=1, structured_catches=[_catch("Creek Chub")])
+    assert _stop_species(db_conn, result["session_id"]) == ["Walleye"]

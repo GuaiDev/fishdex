@@ -172,3 +172,27 @@ body.demo .pane{ top:30px; }
 .account-actions,.account-links,.account-scale{ display:flex; gap:12px; flex-wrap:wrap; }
 .account-scale{ justify-content:space-between; font-size:13px; }
 .account-body > h3{ margin-top:20px; }
+/* log */
+#pane-log{ background:var(--paper); overflow-y:auto; }
+.log-wrap{ max-width:640px; width:100%; margin:0 auto; padding:18px 16px 28px; }
+.log-sec{ background:var(--sheet); border:1px solid var(--line); border-radius:18px; padding:14px 16px; margin:0 0 12px; }
+.log-sec h3{ margin-bottom:6px; }
+.log-head{ margin-bottom:12px; }
+.row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.log-body .btn, .log-pick, .step, .log-blank{ min-height:44px; }
+.log-input{ font:inherit; width:100%; min-height:44px; padding:9px 12px; border:1px solid var(--line2); border-radius:12px; background:#fff; }
+.log-input.size{ width:84px; }
+textarea.log-input{ resize:vertical; }
+.clock{ font-family:"Fraunces",Georgia,serif; font-size:28px; margin-right:6px; }
+.log-blank{ display:block; width:100%; text-align:left; border:1px solid var(--line2); background:#fff; border-radius:12px; padding:8px 14px; margin-bottom:10px; font-weight:600; }
+.log-blank.on{ background:var(--ink); color:#fff; border-color:var(--ink); } .log-blank.on .muted{ color:#d5d0c3; }
+.log-results{ display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+.log-pick{ text-align:left; border:1px solid var(--line2); background:#fff; border-radius:12px; padding:8px 14px; }
+.log-catches{ list-style:none; padding:0; margin:12px 0 0; }
+.log-catches li{ display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding:8px 0; border-top:1px dotted var(--line); }
+.log-catches .sp{ font-weight:600; }
+.step{ width:44px; border:1px solid var(--line2); background:#fff; border-radius:12px; font-size:20px; line-height:1; }
+.count{ min-width:1.6em; text-align:center; font-weight:600; }
+.log-submit{ width:100%; margin-top:6px; }
+.log-done h2{ margin-bottom:8px; }
+.log-reflection{ border-left:3px solid var(--sand); padding-left:12px; margin:10px 0; }

@@ -8,12 +8,14 @@ import { initChat } from './chat.js';
 import { initGuide } from './guide.js';
 import { initAttributions } from './attributions.js';
 import { initAccount } from './account.js';
+import { initLog } from './log.js';
 import { renderQuestions } from './onboard.js';
 import { initTrips } from './trips.js';
 import { initFeedback } from './feedback.js';
 
 const SCREENS = [
   { id: 'map', label: 'Map', icon: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14' },
+  { id: 'log', label: 'Log', icon: 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h4' },
   { id: 'coach', label: 'Coach', icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5' },
   { id: 'trips', label: 'Trips', icon: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h4' },
   { id: 'guide', label: 'Field guide', icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM19 19v2H6' },
@@ -187,6 +189,7 @@ async function start() {
     started = true;
     mapApi = initMap(panes.map, { goto });
     chatApi = initChat(panes.coach);
+    initLog(panes.log, { goto });
     initTrips(panes.trips);
     initGuide(panes.guide, { goto });
     initAttributions(panes.attributions);

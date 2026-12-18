@@ -247,6 +247,7 @@ def log_session(
     fallback_photo_path: str | None = None,
     started_at: str | None = None,
     ended_at: str | None = None,
+    text_free: bool = False,
 ) -> dict:
     """Insert a parsed session and all its stops into the database.
 
@@ -411,7 +412,7 @@ def log_session(
                 catch_photo_url = sc.get("photo_url")
                 catch_vision = _photo_species_candidates(db_conn, sc_photo_path, user_id)
             elif matched_nl_species or (
-                not sc.get("species")
+                (not sc.get("species") or text_free)
                 and stop.get("photo_path")
                 and sc.get("source") != "fast_tally"
             ):
@@ -419,7 +420,10 @@ def log_session(
                 # no typed species at all — either way this catch has no
                 # photo of its own, so it rides on the stop's shared photo
                 # instead of falling through to the no-photo/no-species
-                # branch below and losing count/size/bait. Fast-tally taps
+                # branch below and losing count/size/bait. text_free (the
+                # structured Log screen, which sends no text) widens this to
+                # named catches so their upload stays attached; callers that
+                # send text keep a typed species confirmed. Fast-tally taps
                 # are excluded here even when untagged: they're anonymous by
                 # design, and a session can contain several of them
                 # alongside one unrelated detailed photo card — letting all
@@ -557,6 +561,22 @@ def log_session(
                     "is_new_pb": False,  # NL-only rows never carry a size, so never a PB
                 }
             )
+
+        if stop_structured and text_free:
+            stop["species_caught"] = list(
+                dict.fromkeys(
+                    row["species"]
+                    for row in db_conn["catches"].rows_where(
+                        "stop_id = ? AND user_id = ?", [stop_id, user_id], order_by="id"
+                    )
+                    if row["species_confirmed"] and row["species"] != "unidentified sp."
+                )
+            )
+            db_conn.execute(
+                "UPDATE stops SET species_caught = ? WHERE id = ? AND user_id = ?",
+                [json.dumps(stop["species_caught"]), stop_id, user_id],
+            )
+            db_conn.conn.commit()
 
         if not stop.get("was_productive") and stop.get("ohn_segment_id"):
             try:

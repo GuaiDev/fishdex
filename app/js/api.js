@@ -70,7 +70,7 @@ export function cleanToken(t) {
 const authListeners = new Set();
 export const onAuthNeeded = (fn) => authListeners.add(fn);
 
-async function request(path, { method = 'GET', body, signal, token, base } = {}) {
+async function request(path, { method = 'GET', body, form, signal, token, base } = {}) {
   const useBase = base || conn.base;
   const useToken = token !== undefined ? token : conn.token;
   const headers = {};
@@ -79,7 +79,7 @@ async function request(path, { method = 'GET', body, signal, token, base } = {})
   let res;
   try {
     res = await fetch(useBase + path, {
-      method, headers, signal, body: body !== undefined ? JSON.stringify(body) : undefined,
+      method, headers, signal, body: form || (body !== undefined ? JSON.stringify(body) : undefined),
     });
   } catch (e) {
     if (e.name === 'AbortError') throw e;
@@ -152,3 +152,14 @@ export const setDeclaredStyle = (key, value) => request(`/profile/declared/${enc
   method: 'PUT', body: { value, override: true },
 });
 export const clearDeclaredStyle = (key) => request(`/profile/declared/${encodeURIComponent(key)}`, { method: 'DELETE' });
+export const fishdex = () => request('/fishdex');
+
+export const logTrip = (trip) => request('/log-trip', { method: 'POST', body: trip });
+
+// With a photo the same fields travel as a multipart form; the browser sets the boundary.
+export async function logTripPhoto(trip, photo) {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(trip)) form.append(k, String(v));
+  form.append('photo', photo, photo.name || 'photo.jpg');
+  return request('/log-trip/photo', { method: 'POST', form });
+}
