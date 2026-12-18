@@ -109,7 +109,6 @@ nav.tabs{ display:none; }
 .md > :last-child{ margin-bottom:0; } .md ul,.md ol{ margin:.3em 0 .6em; padding-left:1.3em; } .md h4{ margin:.7em 0 .3em; font-size:16px; }
 .msg.assistant .md{ min-width:0; overflow-wrap:anywhere; }
 .md .provenance{ display:inline-block; padding:1px 5px; border-radius:4px; font-size:12px; font-weight:700; letter-spacing:.03em; vertical-align:baseline; }
-.md .provenance.record{ background:#DCEAE4; color:var(--accent-2); }
 .md .provenance.web{ background:#E2EAF3; color:#345472; }
 .md .provenance.inference{ background:#F1E6CC; color:#7A5E22; }
 .tools{ margin-top:8px; font-size:12px; color:var(--ink2); } .tools .tag{ margin-left:4px; margin-right:0; }

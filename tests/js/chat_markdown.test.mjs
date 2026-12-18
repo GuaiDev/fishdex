@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 
 // Small DOM double with fragment and textContent semantics used by the renderer.
 class El {
@@ -21,35 +22,32 @@ globalThis.document = {
 };
 const { renderMarkdown } = await import('../../app/js/util.js');
 
-test('reply keeps provenance labels, caveats, and distinct empty reasons in headings, lists, and paragraphs', () => {
-  const lines = [
-    ['### **RECORD**', 'RECORD'],
-    ['- [RECORD] Creek chub — survey, 2024.', '[RECORD] Creek chub — survey, 2024.'],
-    ['- **WEB** (web, unverified): a community report.', 'WEB (web, unverified): a community report.'],
-    ['1. *INFERENCE*: reasoning, no source.', 'INFERENCE: reasoning, no source.'],
-    ['(none — nothing recorded within the search radius)', '(none — nothing recorded within the search radius)'],
-    ['(none — a web search turned up nothing)', '(none — a web search turned up nothing)'],
-    ['(none — this data source does not cover this area)', '(none — this data source does not cover this area)'],
-    ['(none — the live conditions lookup could not be reached just now — try again)', '(none — the live conditions lookup could not be reached just now — try again)'],
-    ['(none — we hold records here, but this field is not populated in them)', '(none — we hold records here, but this field is not populated in them)'],
-    ['(none — no live source exists for this, and no dated sample is on record nearby)', '(none — no live source exists for this, and no dated sample is on record nearby)'],
-    ['(none — measured, but unremarkable enough that the number would not change your plan)', '(none — measured, but unremarkable enough that the number would not change your plan)'],
-    ['(none — withheld while this species may be listed — not missing, deliberately not shown)', '(none — withheld while this species may be listed — not missing, deliberately not shown)'],
-    ['(none — you have not logged a trip here)', '(none — you have not logged a trip here)'],
-  ];
-  const rendered = renderMarkdown(lines.map(([md]) => md).join('\n'));
-  assert.equal(rendered.textContent, lines.map(([, text]) => text).join(''));
+const server = JSON.parse(execFileSync('uv', ['run', 'python', 'tests/js/render_server_text.py'], { encoding: 'utf8' }));
+
+test('real server output keeps every character and styles only the unverified markers', () => {
+  const text = [server.records, server.empty_reasons, ...server.none_reasons].join('\n');
+  const rendered = renderMarkdown(text);
+  const bare = text.split('\n').map(l => l.replace(/^(#{1,4}|[-*])\s+/, '')).join('');
+  assert.equal(rendered.textContent, bare);
   assert.deepEqual(rendered.all(el => el.className?.startsWith('provenance ')).map(el => [el.className, el.textContent]), [
-    ['provenance record', 'RECORD'], ['provenance record', 'RECORD'],
-    ['provenance web', 'WEB'], ['provenance inference', 'INFERENCE'],
+    ['provenance web', '(web, unverified)'],
+    ['provenance inference', '(reasoning, no source)'],
   ]);
 });
 
+test('every empty reason the server can emit survives as its own sentence', () => {
+  assert.ok(server.none_reasons.length >= 9);
+  assert.equal(new Set(server.none_reasons).size, server.none_reasons.length);
+  for (const sentence of server.none_reasons) {
+    assert.equal(renderMarkdown(`- x: ${sentence}`).textContent, `x: ${sentence}`);
+  }
+});
+
 test('ordinary words and inline code stay plain; server HTML stays inert text', () => {
-  const text = 'RECORDS WEB_SEARCH record inference `WEB` <img src=x onerror=alert(1)> & text';
+  const text = 'RECORDS WEB WEB_SEARCH RECORD INFERENCE `(web, unverified)` <img src=x onerror=alert(1)> & text';
   const rendered = renderMarkdown(text);
   assert.equal(rendered.textContent, text.replaceAll('`', ''));
   assert.equal(rendered.all(el => el.className?.startsWith('provenance ')).length, 0);
   assert.equal(rendered.all(el => el.tagName === 'img').length, 0);
-  assert.equal(rendered.all(el => el.tagName === 'code')[0].textContent, 'WEB');
+  assert.equal(rendered.all(el => el.tagName === 'code')[0].textContent, '(web, unverified)');
 });

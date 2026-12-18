@@ -38,13 +38,14 @@ export const kindColor = (k) => KIND_COLORS[k] || '#7A6A8A';
 // turn a small safe subset into elements.
 export function renderMarkdown(text) {
   const root = h('div', { class: 'md' });
-  // Keep the server's wording intact. Only explicit uppercase provenance words
-  // get a badge; never promote a source name or an empty reason into evidence.
+  // Keep the server's wording intact. Provenance.describe() appends these two
+  // suffixes to unverified sources; a record has no marker and gets none here.
+  const MARKERS = { '(web, unverified)': 'web', '(reasoning, no source)': 'inference' };
   const labelledText = (parent, s) => {
     let last = 0;
-    for (const m of s.matchAll(/\b(RECORD|WEB|INFERENCE)\b/g)) {
+    for (const m of s.matchAll(/\(web, unverified\)|\(reasoning, no source\)/g)) {
       parent.append(s.slice(last, m.index),
-        h('span', { class: `provenance ${m[0].toLowerCase()}` }, m[0]));
+        h('span', { class: `provenance ${MARKERS[m[0]]}` }, m[0]));
       last = m.index + m[0].length;
     }
     parent.append(s.slice(last));
