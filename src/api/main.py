@@ -684,6 +684,8 @@ def _reserve_model_spend(user: UserContext, cost: int = 1) -> None:
 def chat(request: Request, body: dict, user: UserContext = Depends(get_user_context)):
     """Send a message to FishDex; see README.md for the request and limit contract."""
     from src.agent.chat import run_chat_api
+    from src.services.coverage.notice import coach_notice
+    from src.storage.database import get_db
 
     message = require_text(body.get("message"), "message", MAX_MESSAGE_CHARS)
     messages = sanitize_history(body.get("conversation_history"))
@@ -692,12 +694,19 @@ def chat(request: Request, body: dict, user: UserContext = Depends(get_user_cont
 
     _reserve_model_spend(user)
     try:
-        return run_chat_api(
+        result = run_chat_api(
             messages,
             session_id=session_id,
             user_id=user.user_id,
             request_id=getattr(request.state, "request_id", None),
         )
+        notice = coach_notice(get_db(), message)
+        if notice and result.get("reply"):
+            result["reply"] = f"{notice}\n\n{result['reply']}"
+            # Keep the history returned to clients consistent with the visible answer.
+            if result.get("messages") and result["messages"][-1].get("role") == "assistant":
+                result["messages"][-1]["content"] = result["reply"]
+        return result
     except Exception as e:
         raise _internal_error(request, e) from e
 
@@ -2114,6 +2123,7 @@ def get_map_sections(
     counted, as on /map/spots. Open one with GET /map/sections/{section_id}.
     """
     from src.models.water_body import WaterBodyType
+    from src.services.coverage.notice import coverage_notice
     from src.services.sections import sections_geojson
     from src.storage.database import get_db
 
@@ -2132,9 +2142,13 @@ def get_map_sections(
     box, tier = _demo_limits(user, box, tier)
     # The weed counts are the caller's own: never let a browser or proxy keep them for anyone else.
     response.headers["Cache-Control"] = "private, no-store"
-    return sections_geojson(
+    result = sections_geojson(
         get_db(), user.user_id, bbox=box, types=types, jurisdiction=jurisdiction, max_tier=tier
     )
+    result["coverage_notice"] = (
+        coverage_notice(get_db(), (box[1] + box[3]) / 2, (box[0] + box[2]) / 2) if box else None
+    )
+    return result
 
 
 @app.get("/map/sections/{section_id}")
