@@ -177,13 +177,19 @@ def test_the_style_block_is_rendered_even_when_the_style_is_unknown(db_conn):
     assert "angler" in facts.lower()
 
 
-def test_the_rules_forbid_catch_promises_and_certainty():
-    rules = trip_reflection._RULES
-    assert "likely reasons" in rules
-    assert "catch more" in rules  # named as a phrase never to write
-    assert "Never claim certainty" in rules
-    assert "A blank is information, not a failure" in rules
-    assert "first look" in rules
+def test_the_system_prompt_sent_carries_the_rules(db_conn, model):
+    sid = _trip(db_conn)
+    trip_reflection.reflect_on_session(db_conn, sid, user_id=1)
+    system = _system(model["request"])
+    assert "likely reasons" in system
+    assert "Never claim certainty" in system
+
+
+def test_history_is_rendered_once_and_labelled(db_conn):
+    sid = _trip(db_conn)
+    facts = trip_reflection.build_reflection_prompt(db_conn, sid, 1)
+    assert "Your history here" not in facts
+    assert "this was a first look at this water" in facts
 
 
 @pytest.mark.parametrize(

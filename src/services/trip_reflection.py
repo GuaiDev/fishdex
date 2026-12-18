@@ -232,8 +232,10 @@ def build_reflection_prompt(db: Database, session_id: int, user_id: int) -> str 
                 f"### {stop.name or 'A stop'}\n- (none: this stop's place could not be resolved)"
             )
             continue
+        history = ctx.history
+        ctx.history = None
         blocks.append(render_place_context(ctx))
-        blocks.append(render_prior_visits(ctx.history))
+        blocks.append(render_prior_visits(history))
     for stop in outing.stops:
         if stop.lat is None or stop.lng is None:
             blocks.append(
