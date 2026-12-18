@@ -6,6 +6,7 @@ quality from local PWQMN data.
 Usage: uv run python scripts/historical/enrich_historical_sessions.py [--dry-run]
 """
 
+# ruff: noqa: E402, I001  (sys.path edits must precede imports)
 import sys
 import argparse
 from datetime import datetime
