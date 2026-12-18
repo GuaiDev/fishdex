@@ -47,7 +47,7 @@ What exists and works, in one paragraph each. The audits are longer; this is the
 
 **Species imagery.** A provenance-checked pipeline with 14 approved illustrations of 69 species; every other species gets one shared silhouette; a credits page is generated. Served by `/fishdex`, which hard-codes `CA-ON`.
 
-**Client.** `app/` is a plain static site (no framework): Map, Coach, Trips, Dex (collection plus the live nearby-species strip), and two sample tabs (Anglers, Theme). It calls only `/auth/me`, `/auth/signup`, the map routes and `/chat`. **There is no trip logging, no pins, no collection, no profile, no sign-out and no feedback in the client.** Link-token handling is fixed and tested (7 JS tests pass).
+**Client.** `app/` is a plain static site (no framework): Map, Coach, Trips, Dex (collection plus the live nearby-species strip), and two sample tabs (Anglers, Theme). It calls only `/auth/me`, `/auth/signup`, the map routes, `/fishdex` and `/chat`. **There is no trip logging, no pins, no profile, no sign-out and no feedback in the client.** Link-token handling is fixed and tested (7 JS tests pass).
 
 **Hosting.** Fly.io API (1 GB, auto-stop, zero minimum machines) plus a Vercel static site. **The hosted API has been unreachable (TLS handshake fails) since at least 2026-11-14; the Vercel page loads.** Railway was dropped on 2026-10-09; only comments mention it. Data reaches the host by copying the whole database file over SFTP, which would overwrite users. Backups are Fly's default daily volume snapshots with no restore drill.
 
