@@ -38,19 +38,38 @@ export const kindColor = (k) => KIND_COLORS[k] || '#7A6A8A';
 // turn a small safe subset into elements.
 export function renderMarkdown(text) {
   const root = h('div', { class: 'md' });
+  // Keep the server's wording intact. Only explicit uppercase provenance words
+  // get a badge; never promote a source name or an empty reason into evidence.
+  const labelledText = (parent, s) => {
+    let last = 0;
+    for (const m of s.matchAll(/\b(RECORD|WEB|INFERENCE)\b/g)) {
+      parent.append(s.slice(last, m.index),
+        h('span', { class: `provenance ${m[0].toLowerCase()}` }, m[0]));
+      last = m.index + m[0].length;
+    }
+    parent.append(s.slice(last));
+  };
   const inline = (s) => {
     const frag = document.createDocumentFragment();
     const re = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*)/g;
     let last = 0, m;
     while ((m = re.exec(s))) {
-      if (m.index > last) frag.append(s.slice(last, m.index));
+      if (m.index > last) labelledText(frag, s.slice(last, m.index));
       const t = m[0];
-      if (t.startsWith('**')) frag.append(h('strong', null, t.slice(2, -2)));
+      if (t.startsWith('**')) {
+        const strong = h('strong');
+        labelledText(strong, t.slice(2, -2));
+        frag.append(strong);
+      }
       else if (t.startsWith('`')) frag.append(h('code', null, t.slice(1, -1)));
-      else frag.append(h('em', null, t.slice(1, -1)));
+      else {
+        const em = h('em');
+        labelledText(em, t.slice(1, -1));
+        frag.append(em);
+      }
       last = m.index + t.length;
     }
-    if (last < s.length) frag.append(s.slice(last));
+    if (last < s.length) labelledText(frag, s.slice(last));
     return frag;
   };
   let list = null;
