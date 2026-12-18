@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Privacy — FishDex</title>
+  <style>
+    body { font: 1rem/1.6 system-ui, sans-serif; max-width: 42rem; margin: auto; padding: 2rem 1.25rem; color: #202b25; background: #fafbf8; }
+    h1, h2 { line-height: 1.2; }
+    h2 { margin-top: 2rem; font-size: 1.25rem; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Privacy in FishDex</h1>
+  <p>FishDex is a private fishing notebook and coach. Here is what happens to your information during the beta.</p>
+
+  <h2>What we store</h2>
+  <p>We store your account name, sign-in details, profile answers and fishing preferences; trip locations and dates; catches, sizes, notes and ratings; saved spots; uploaded catch photos; chat text and summaries; and feedback you send. We also keep preferences and patterns learned from your trips and conversations, and records of service usage.</p>
+  <p>Uploaded photos are resized and saved as JPEGs without EXIF metadata, including GPS tags. The original upload is not kept. A location or time supplied separately with a trip can still be saved in the notebook. Removing GPS tags does not hide landmarks or other details visible in the picture.</p>
+
+  <h2>Who can see it</h2>
+  <p>Within FishDex, only you and the operator who runs your server can access your private notebook. Other anglers and visitors to the demo cannot see your trips, catches, photos, chats or profile answers. The operator can access the server's stored records and files. Hosting services handle the data they host, and the model provider receives the information described below.</p>
+  <p>Your sign-in token grants access to your account. Keep it private, including links containing it.</p>
+
+  <h2>Where it lives</h2>
+  <p>In the hosted beta, the API runs on Fly.io. Notebook records live in a SQLite database on its persistent storage volume, alongside catch photos. The web app is hosted on Vercel. Your browser also keeps your sign-in token, selected place and current chat in local storage on your device.</p>
+  <p>If you connect to a different FishDex server, your notebook lives on that server. In a local setup, the database and photos are stored in the server's data folder unless its operator chooses another folder.</p>
+
+  <h2>What goes to the model provider</h2>
+  <p>FishDex uses Anthropic's Claude models. To answer a chat, FishDex may send your message, conversation history or summaries, saved fishing context, home area, profile preferences, and relevant records returned by its tools. This can include trip locations and catches. Summaries and learned context can also be sent to keep conversations useful across sessions.</p>
+  <p>When you log a trip, its text may be sent for parsing and insights. Uploaded catch images may be sent for species suggestions, without the original GPS tags. Visible details in the image are still visible to the model provider. Avoid including information you do not want processed by that provider.</p>
+
+  <h2>Getting a copy or deleting your data</h2>
+  <p>Contact the operator who invited you to FishDex and ask for a copy of your notebook or deletion of your account data. Use the same contact you used to join the beta.</p>
+  <p>The operator can export your profile, trips, catches, saved spots and chat records as a JSON file. Ask separately for copies of your photo files. The operator can also delete your account's personal records and linked uploaded photos from the active server. Contacting the operator starts a request; it does not automatically export or delete anything.</p>
+  <p>These are operator-run tools; there is no self-service account export or deletion button yet. Deleting active server data does not promise removal from hosting backups, your browser storage or the model provider's systems.</p>
+</main>
+</body>
+</html>
