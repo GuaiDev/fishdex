@@ -19,7 +19,7 @@ export function initAccount(root, { connect }) {
     const notice = h('p', { role: 'status', 'aria-live': 'polite' });
     clear(root).append(h('h2', null, 'Account'), body,
       h('div', { class: 'account-links' },
-        h('a', { href: `${api.getConn().base}/privacy`, target: '_blank', rel: 'noopener' }, 'Privacy note'),
+        h('a', { href: `${api.getConn().base}/privacy`, target: '_blank', rel: 'noopener noreferrer' }, 'Privacy note'),
         h('a', { href: '#/attributions' }, 'Attributions'),
         h('button', { type: 'button', class: 'btn', onclick: () => {
           const event = new CustomEvent('fishdex:feedback', { cancelable: true, detail: { page: 'account' } });

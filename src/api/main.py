@@ -386,6 +386,12 @@ os.makedirs(_static_dir, exist_ok=True)
 app.mount("/static", StaticFiles(directory=_static_dir), name="static")
 
 
+@app.get("/privacy", include_in_schema=False)
+def get_privacy():
+    """Public privacy note, available before signing in."""
+    return FileResponse(Path(_static_dir) / "privacy.html", media_type="text/html")
+
+
 @app.get("/photos/{name}")
 def get_photo(name: str, user: UserContext = Depends(get_user_context)):
     """Serve a catch photo only to the catch's owner."""

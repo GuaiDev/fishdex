@@ -155,6 +155,22 @@ def test_exif_orientation_is_applied_before_resize():
         assert saved.size == (100, 200)
 
 
+def test_saved_photo_drops_gps_metadata():
+    from src.services.photo_storage import save_photo
+
+    buf = io.BytesIO()
+    image = Image.new("RGB", (50, 50))
+    exif = image.getexif()
+    exif[0x8825] = {1: "N", 2: (43.0, 30.0, 0.0), 3: "W", 4: (79.0, 0.0, 0.0)}
+    image.save(buf, format="JPEG", exif=exif)
+    with Image.open(io.BytesIO(buf.getvalue())) as original:
+        assert original.getexif().get_ifd(0x8825)
+
+    result = save_photo(_upload(buf.getvalue(), "image/jpeg"))
+    with Image.open(result["path"]) as saved:
+        assert not saved.getexif()
+
+
 def test_png_with_transparency_is_converted_to_rgb():
     from src.services.photo_storage import save_photo
 
