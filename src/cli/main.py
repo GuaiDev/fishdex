@@ -1,6 +1,7 @@
 """Entry point for the fishbot CLI."""
 
 from datetime import date as date_type
+from pathlib import Path
 
 import truststore
 import typer
@@ -78,7 +79,7 @@ def _cli(
     # this is a read. `migrate` does its own, loudly, and `--help` touches nothing.
     # `import-shared` requires an initialized target and must never migrate users.
     if (
-        ctx.invoked_subcommand not in (None, "migrate", "import-shared")
+        ctx.invoked_subcommand not in (None, "migrate", "import-shared", "beta-status")
         and not ctx.resilient_parsing
     ):
         if "--help" not in sys.argv:
@@ -1284,6 +1285,60 @@ def history(
             console.print(f"\n{summary}")
         else:
             console.print("[dim](no summary yet)[/dim]")
+
+
+@app.command()
+def beta_status(
+    api_url: str = typer.Option("http://127.0.0.1:8000", help="API to probe for readiness."),
+    log_file: Path | None = typer.Option(
+        None, "--log-file", envvar="FISHDEX_LOG_FILE", help="Local API JSON log file."
+    ),
+) -> None:
+    """Print beta readiness and activity across all users (operator only)."""
+    import httpx
+
+    from src.services.admin_dashboard import build_beta_status, count_recent_5xx
+
+    try:
+        response = httpx.get(f"{api_url.rstrip('/')}/health/ready", timeout=5.0)
+        if response.status_code in (200, 503):
+            readiness = response.json()["status"]
+        else:
+            readiness = f"unavailable (HTTP {response.status_code})"
+    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+        readiness = "unavailable (readiness endpoint not reachable or invalid)"
+
+    db = get_db()
+    try:
+        status = build_beta_status(db)
+    finally:
+        db.conn.close()
+    lines = [f"Readiness: {readiness}", f"Users: {len(status['users'])}"]
+    lines.extend(
+        f"  {user['username']}: last seen {user['last_seen_at'] or 'never'}"
+        for user in status["users"]
+    )
+    lines.extend(
+        [
+            f"Sessions logged (7 days): {status['sessions_7_days']}",
+            f"Model spend (7 days, estimated USD): ${status['estimated_usd_7_days']:.4f} "
+            f"({status['unpriced_calls_7_days']} unpriced calls)",
+            f"Unread feedback: {status['unread_feedback']}",
+        ]
+    )
+    run = status["last_ingest_run"]
+    lines.append(
+        f"Last ingest run: #{run['id']} {run['source']} {run['started_at']} {run['status']}"
+        if run
+        else "Last ingest run: none"
+    )
+    errors = count_recent_5xx(log_file)
+    lines.append(
+        f"5xx log lines (1 day): {errors}"
+        if errors is not None
+        else "5xx log lines (1 day): unavailable (provide readable local logs with --log-file)"
+    )
+    console.print("\n".join(lines), markup=False, highlight=False)
 
 
 @app.command()
