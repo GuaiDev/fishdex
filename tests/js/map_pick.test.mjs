@@ -14,6 +14,7 @@ const listeners = new Map();
 const handlers = new Map();
 const layer = () => ({ addTo() { return this; }, remove() {}, clearLayers() {} });
 const map = {
+  getContainer: () => new El(),
   setView() { return this; },
   on(name, fn) { handlers.set(name, fn); },
 };

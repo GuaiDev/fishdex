@@ -200,7 +200,7 @@ async function start() {
     started = true;
     mapApi = initMap(panes.map, { goto });
     chatApi = initChat(panes.coach);
-    initLog(panes.log, { goto });
+    initLog(panes.log, { goto, pinThisSpot: (stop) => mapApi.mine.offerPinThisSpot(stop) });
     initTrips(panes.trips);
     initDex(panes.dex, { goto });
     initAttributions(panes.attributions);

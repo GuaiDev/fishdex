@@ -7,7 +7,7 @@ import * as store from './store.js';
 import { h, fill } from './util.js';
 import { speciesPool, searchSpecies, buildTrip, parseSize, formatElapsed } from './logpayload.js';
 
-export function initLog(root, { goto }) {
+export function initLog(root, { goto, pinThisSpot }) {
   // ── state ────────────────────────────────────────────────────────────────
   let pool = null;            // null = not loaded, [] = loaded (maybe empty)
   let poolError = '';
@@ -216,7 +216,9 @@ export function initLog(root, { goto }) {
         ? h('p', null, `Linked to your pin “${l.link.name}” (${Math.round(l.link.distance_m)} m away).`)
         : l.candidates && l.candidates.length
           ? h('p', null, `Near ${l.candidates.length} of your pins: ${l.candidates.map((c) => c.name).join(', ')}.`)
-          : l.pin_prompt ? h('p', null, 'You have fished here before. Pinning it comes with the pins update.') : null),
+          : l.pin_prompt ? h('p', null, 'You have fished here before.') : null),
+      pinThisSpot && links.filter((l) => !l.link && l.lat != null && l.lng != null).map((l) =>
+        h('button', { class: 'btn tap', type: 'button', onclick: () => { goto('map'); pinThisSpot(l); } }, 'Pin this spot')),
       r.reflection && h('div', { class: 'log-reflection' }, h('p', { class: 'kicker' }, 'What this outing tells us'),
         h('p', null, String(r.reflection))),
       h('div', { class: 'actions' },
