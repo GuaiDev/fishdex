@@ -5,10 +5,10 @@ import * as store from './store.js';
 import { h, clear } from './util.js';
 import { initMap } from './map.js';
 import { initChat } from './chat.js';
-import { initGuide } from './guide.js';
 import { initAttributions } from './attributions.js';
 import { initAccount } from './account.js';
 import { initLog } from './log.js';
+import { initDex } from './dex.js';
 import { renderQuestions } from './onboard.js';
 import { initTrips } from './trips.js';
 import { initFeedback } from './feedback.js';
@@ -18,7 +18,7 @@ const SCREENS = [
   { id: 'log', label: 'Log', icon: 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h4' },
   { id: 'coach', label: 'Coach', icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5' },
   { id: 'trips', label: 'Trips', icon: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h4' },
-  { id: 'guide', label: 'Field guide', icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM19 19v2H6' },
+  { id: 'dex', label: 'Dex', icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM19 19v2H6' },
   { id: 'anglers', label: 'Anglers', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-7 8-7s8 3 8 7', sample: '../design/lavish/fishdex-anglers.html' },
   { id: 'attributions', label: 'Data sources', hidden: true },
   { id: 'theme', label: 'Theme', icon: 'M12 3a9 9 0 1 0 0 18c1.7 0 2-1.2 1.3-2.2-.8-1.2-.1-2.8 1.4-2.8H17a4 4 0 0 0 4-4c0-5-4-9-9-9z', sample: '../design/lavish/theme-rebuild.html' },
@@ -31,7 +31,7 @@ const panes = {};
 
 function buildDemoBanner() {
   $('demo-banner').append(
-    h('b', null, 'Demo'), ' — a read-only look at FishDex. Browse the real map and field guide; ',
+    h('b', null, 'Demo'), ' — a read-only look at FishDex. Browse the real map and nearby species records; ',
     'the coach shows a saved example and nothing you do is saved. ',
     h('button', { type: 'button', class: 'linklike', onclick: () => showConnect() }, 'Sign in'), ' if you have a token or invite code.');
 }
@@ -55,7 +55,7 @@ function buildNav() {
 
 function route() {
   const id = (location.hash.replace(/^#\/?/, '').split('/')[0]) || 'map';
-  const s = SCREENS.find((x) => x.id === id) || SCREENS[0];
+  const s = SCREENS.find((x) => x.id === (id === 'guide' ? 'dex' : id)) || SCREENS[0];
   for (const x of SCREENS) panes[x.id].classList.toggle('on', x.id === s.id);
   for (const c of [$('seg'), $('tabs')]) {
     for (const a of c.children) {
@@ -202,7 +202,7 @@ async function start() {
     chatApi = initChat(panes.coach);
     initLog(panes.log, { goto });
     initTrips(panes.trips);
-    initGuide(panes.guide, { goto });
+    initDex(panes.dex, { goto });
     initAttributions(panes.attributions);
     initAccount(panes.account, { connect: endSession });
     route();
