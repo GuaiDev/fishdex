@@ -80,3 +80,20 @@ test('timer stays in screen state and submits start and end times', async () => 
   assert.ok(Date.parse(trip.ended_at) >= Date.parse(trip.started_at));
   assert.deepEqual(storageCalls, []);
 });
+
+test('a saved unpinned stop opens Pin this spot with the response coordinates', async () => {
+  const stop = { stop_id: 7, lat: 43.4, lng: -79.7, location_name: 'Creek', link: null };
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ catches: [], pin_links: [stop] }) });
+  try {
+    const root = new El('main');
+    const calls = [];
+    initLog(root, { goto: (screen) => calls.push(screen), pinThisSpot: (s) => calls.push(s) });
+    button(root, 'No fish').fire('click');
+    await button(root, 'Save trip').fire('click');
+    button(root, 'Pin this spot').fire('click');
+    assert.deepEqual(calls, ['map', stop]);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});

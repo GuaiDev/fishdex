@@ -175,3 +175,14 @@ export async function logTripPhoto(trip, photo) {
   form.append('photo', photo, photo.name || 'photo.jpg');
   return request('/log-trip/photo', { method: 'POST', form });
 }
+
+// ── Personal map (pins). All of these need a token; the demo has no pins. ──
+export const myPins = (signal) => request('/pins', { signal });
+export const pinDetail = (id) => request(`/pins/${id}`);
+export const createPin = (body) => request('/pins', { method: 'POST', body });
+export const pinConditions = (id) => request(`/pins/${id}/conditions`);
+export const pinMatch = (id) => request(`/pins/${id}/match`);
+export const linkStop = (pinId, stopId) =>
+  request(`/pins/${pinId}/links`, { method: 'POST', body: { stop_id: stopId } });
+export const unlinkStop = (pinId, stopId) =>
+  request(`/pins/${pinId}/links/${stopId}`, { method: 'DELETE' });
