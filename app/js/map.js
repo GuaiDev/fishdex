@@ -49,7 +49,11 @@ export function initMap(root, { goto }) {
   let bootGen = 0;
   let kindLabel = (k) => titleCase(k);
 
-  const setStatus = (msg) => { status.textContent = msg || ''; status.hidden = !msg; };
+  let coverageNotice = '';
+  const setStatus = (msg) => {
+    status.textContent = [coverageNotice, msg].filter(Boolean).join(' ');
+    status.hidden = !status.textContent;
+  };
 
   // ── chips ───────────────────────────────────────────────────────────────
   function drawChips() {
@@ -89,6 +93,7 @@ export function initMap(root, { goto }) {
       ]);
       drawSections(sections);
       drawSpots(spots);
+      coverageNotice = sections.coverage_notice || '';
       const n = spots.features.length;
       setStatus(n ? '' : (newToMe ? 'No spots here with a species new to you.' : 'No spots in this view. Zoom out or pan.'));
       if (!selectedId) renderOverview(sections, spots);
