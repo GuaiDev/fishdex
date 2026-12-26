@@ -82,11 +82,22 @@ function drawPlaceChip() {
 }
 
 // ── connection / sign-in ──────────────────────────────────────────────────
+function privacyNote(apiBase) {
+  const link = h('a', { target: '_blank', rel: 'noopener noreferrer' }, 'Privacy note');
+  try {
+    const url = new URL(`${apiBase.replace(/\/+$/, '')}/privacy`);
+    if (url.protocol === 'https:' || url.protocol === 'http:') link.setAttribute('href', url.href);
+  } catch { /* Leave invalid server addresses unlinked. */ }
+  return link;
+}
+
 function showConnect(message, linkToken) {
   const dlg = $('connect');
   const conn = api.getConn();
   const err = h('p', { class: 'form-err', role: 'alert' }, message || '');
   const base = h('input', { value: conn.base, 'aria-label': 'API address', autocomplete: 'off' });
+  const privacy = h('p', { class: 'muted small' }, privacyNote(base.value));
+  base.addEventListener('input', () => clear(privacy).append(privacyNote(base.value)));
   const token = h('input', { placeholder: 'Paste the token', 'aria-label': 'Token', autocomplete: 'off', type: 'password' });
   const code = h('input', { placeholder: 'Invite code', 'aria-label': 'Invite code', autocomplete: 'off' });
   const user = h('input', { placeholder: 'Pick a username', 'aria-label': 'Username', autocomplete: 'off' });
@@ -117,7 +128,7 @@ function showConnect(message, linkToken) {
           showOnboarding(dlg, err, { apiBase, code: code.value.trim(), username: user.value.trim(), questions });
         } catch (e) { err.textContent = e.message; }
       } }, 'Continue')),
-    err));
+    privacy, err));
   if (!dlg.open) dlg.showModal();
 }
 
@@ -138,7 +149,7 @@ function showOnboarding(dlg, err, { apiBase, code, username, questions }) {
   clear(dlg).append(h('form', { method: 'dialog', class: 'connect-form', onsubmit: (e) => e.preventDefault() },
     h('p', { class: 'kicker' }, 'FishDex'), h('h2', null, 'A few questions first'),
     h('p', { class: 'muted' }, 'Answer all of them to create your account.'),
-    qs.el, create,
+    qs.el, privacyNote(apiBase), create,
     h('button', { class: 'btn', type: 'button', onclick: () => showConnect() }, 'Back'), err));
 }
 
@@ -163,7 +174,7 @@ async function showConfirmLinkToken(dlg, linkToken, err) {
         location.reload();
       } }, 'Sign in as this account'));
   }
-  form.append(h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), err);
+  form.append(privacyNote(conn.base), h('button', { class: 'btn', type: 'button', onclick: () => dlg.close() }, 'Cancel'), err);
   clear(dlg).append(form);
   if (!dlg.open) dlg.showModal();
 }

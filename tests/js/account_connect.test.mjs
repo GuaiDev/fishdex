@@ -10,7 +10,7 @@ class El {
   get nodeType() { return 1; }
   get firstChild() { return this.kids[0]; }
   get children() { return this.kids; }
-  setAttribute(k, v) { this.attrs[k] = v; if (k.startsWith('data-')) this.dataset[k.slice(5)] = v; }
+  setAttribute(k, v) { this.attrs[k] = v; if (k === 'value') this.value = String(v); if (k.startsWith('data-')) this.dataset[k.slice(5)] = v; }
   removeAttribute(k) { delete this.attrs[k]; }
   addEventListener(t, f) { this.on[t] = f; }
   append(...kids) { this.kids.push(...kids); }
@@ -44,4 +44,19 @@ test('revoked token opens the real connect dialog and clears persisted connectio
   assert.match(elements.get('connect').textContent, /Token revoked/);
   assert.equal(JSON.parse(stored.get('fishdex.conn.v1')).token, '');
   assert.deepEqual(JSON.parse(stored.get('fishdex.state.v1')), { place: null, chat: { session: null, turns: [] } });
+});
+
+test('connect privacy link follows the entered server and rejects executable URLs', () => {
+  const all = (el) => [el, ...(el.kids || []).flatMap(all)];
+  const dialog = elements.get('connect');
+  const address = all(dialog).find((el) => el.attrs?.['aria-label'] === 'API address');
+  const link = () => all(dialog).find((el) => el.tag === 'a' && el.textContent === 'Privacy note');
+  assert.equal(link().attrs.href, 'https://fishdex.example/privacy');
+  assert.equal(link().attrs.rel, 'noopener noreferrer');
+  address.value = 'http://localhost:9000/';
+  address.on.input();
+  assert.equal(link().attrs.href, 'http://localhost:9000/privacy');
+  address.value = 'javascript:alert(1)';
+  address.on.input();
+  assert.equal(link().attrs.href, undefined);
 });
