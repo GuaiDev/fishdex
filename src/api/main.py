@@ -857,6 +857,7 @@ def _log_trip_core(
     """
     from src.services.trip_logger import log_session
     from src.services.trip_parser import parse_session_from_text
+    from src.services.trip_reflection import reflect_on_session
     from src.storage.database import get_db
 
     text = text.strip()
@@ -955,6 +956,11 @@ def _log_trip_core(
         text_free=not text,
     )
 
+    # "What this outing tells us". One model call charged to this request's own
+    # reservation. It never raises: a failed one leaves the trip saved and
+    # `reflection` null, with the failure logged at WARNING.
+    reflection = reflect_on_session(db, result["session_id"], user_id=user.user_id)
+
     # Re-query session_conditions rather than passing log_session's internal
     # conditions_result straight through — that dict is shaped for enrichment
     # diagnostics (raw provider payloads, timeout/error markers), not a
@@ -1004,6 +1010,7 @@ def _log_trip_core(
         "pin_links": result.get("pin_links"),
         "started_at": started_at,
         "ended_at": ended_at,
+        "reflection": reflection,
     }
 
 
@@ -1149,7 +1156,7 @@ def get_sessions(request: Request, user: UserContext = Depends(get_user_context)
                 st.location_name, st.location_text,
                 GROUP_CONCAT(DISTINCT je.value) as species_caught,
                 sc.air_temp_c, sc.pressure_hpa, sc.anomaly_flag,
-                s.rating, s.started_at, s.ended_at, sc.session_id
+                s.rating, s.started_at, s.ended_at, sc.session_id, s.reflection
             FROM sessions s
             LEFT JOIN stops st ON st.session_id = s.id
             LEFT JOIN json_each(st.species_caught) je ON 1=1
@@ -1189,6 +1196,8 @@ def get_sessions(request: Request, user: UserContext = Depends(get_user_context)
                     "rating": r[10],
                     "started_at": r[11],
                     "ended_at": r[12],
+                    # "What this outing tells us"; null when none was written.
+                    "reflection": r[14],
                     # The pins this trip's stops link to, with the trip's
                     # rating at each (per pin on a multi-pin trip).
                     "pins": pins_by_session.get(r[0], []),
@@ -2572,6 +2581,17 @@ def delete_recalled(pin_id: int, recalled_id: int, user: UserContext = Depends(g
     if not delete_recalled_visit(_pin_db(), user.user_id, pin_id, recalled_id):
         raise HTTPException(status_code=404, detail="No such recalled record")
     return {"deleted": recalled_id}
+
+
+@app.get("/sessions/{session_id}")
+def get_trip(session_id: int, user: UserContext = Depends(get_user_context)):
+    """One trip's rating, times and reflection. 404 for a trip that is not the caller's."""
+    from src.storage.pins import get_session
+
+    trip = get_session(_pin_db(), user.user_id, session_id)
+    if trip is None:
+        raise HTTPException(status_code=404, detail="No such trip")
+    return trip
 
 
 @app.patch("/sessions/{session_id}")

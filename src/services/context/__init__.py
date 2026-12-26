@@ -34,7 +34,7 @@ from src.services.context import slices, translate
 logger = logging.getLogger(__name__)
 
 CallerType = Literal[
-    "map_tap", "chat_place", "post_log", "coach", "trip_parse", "pin_panel", "full"
+    "map_tap", "chat_place", "post_log", "coach", "trip_parse", "pin_panel", "reflection", "full"
 ]
 
 # Which slices each caller gets. A map tap does not need live conditions —
@@ -54,6 +54,9 @@ _BUNDLES: dict[str, tuple[str, ...]] = {
     # Nothing static about the water and no species records — the panel is a
     # set of facts about the moment, and the pin's own history is the pin's.
     "pin_panel": ("conditions",),
+    # A trip reflection. The conditions are the trip's own stored snapshot, not
+    # a live fetch, so that slice is left out; the outing block carries them.
+    "reflection": ("records", "history"),
     "full": ("records", "water", "structure", "access", "conditions", "history"),
 }
 
@@ -77,6 +80,7 @@ def describe(
     user_id: int,
     species_filter: str | None = None,
     escalate: bool | None = None,
+    exclude_session_id: int | None = None,
 ) -> PlaceContext | None:
     """Everything known about one stretch of water, bundled by caller type.
 
@@ -107,6 +111,7 @@ def describe(
             species_filter=species_filter,
             user_id=user_id,
             escalate=may_escalate,
+            exclude_session_id=exclude_session_id,
         )
     if "water" in wanted:
         ctx.water = slices.build_water(db, resolved)
@@ -117,7 +122,9 @@ def describe(
     if "conditions" in wanted:
         ctx.conditions = slices.build_conditions(db, resolved)
     if "history" in wanted:
-        ctx.history = slices.build_history(db, resolved, user_id=user_id)
+        ctx.history = slices.build_history(
+            db, resolved, user_id=user_id, exclude_session_id=exclude_session_id
+        )
 
     return ctx
 

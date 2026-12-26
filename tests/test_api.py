@@ -718,6 +718,7 @@ def test_log_trip_selected_location_is_authoritative(
 def test_structured_trip_persists_without_text_parser(monkeypatch, tmp_path, with_photo, blank):
     import io
     import json
+    import types
     from unittest.mock import Mock
 
     from PIL import Image
@@ -726,7 +727,16 @@ def test_structured_trip_persists_without_text_parser(monkeypatch, tmp_path, wit
     from src.storage.database import get_db
 
     parser = Mock(side_effect=AssertionError("Structured input must not be parsed"))
-    complete = Mock(side_effect=AssertionError("No trip_parse model call expected"))
+
+    def _complete(role, **kwargs):
+        # Reflection is the one model call a logged trip makes. Any other call
+        # would mean the text parser ran on structured input.
+        assert kwargs.get("caller") == "trip_reflection", "No trip_parse model call expected"
+        return types.SimpleNamespace(
+            content=[types.SimpleNamespace(text="A likely reason. [your log]")]
+        )
+
+    complete = Mock(side_effect=_complete)
     monkeypatch.setattr("src.services.trip_parser.parse_session_from_text", parser)
     monkeypatch.setattr("src.llm.complete", complete)
     monkeypatch.setattr("src.services.trip_enrichment.enrich_session", lambda *a, **k: {})
@@ -771,7 +781,7 @@ def test_structured_trip_persists_without_text_parser(monkeypatch, tmp_path, wit
     result = response.json()
     assert result["stops_logged"] == 1
     parser.assert_not_called()
-    complete.assert_not_called()
+    assert [c.kwargs.get("caller") for c in complete.call_args_list] == ["trip_reflection"]
     db = get_db()
     try:
         session = db["sessions"].get(result["session_id"])

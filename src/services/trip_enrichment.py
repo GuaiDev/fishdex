@@ -382,7 +382,6 @@ def enrich_session(
 _MIN_SESSIONS_FOR_PATTERNS = 3
 _SPECIES_ATTEMPT_THRESHOLD = 3
 _SLUMP_THRESHOLD = 2
-_LOW_SUCCESS_RATE = 0.40
 
 
 def _get_all_stops_summary(db: Database, *, user_id: int) -> list[dict]:
@@ -496,19 +495,19 @@ def _detect_location_slump(stops: list[dict], current_session_stops: list[dict])
         recent_unproductive = [s for s in recent_stops if not s["was_productive"]]
 
         if productive_stops and len(recent_unproductive) >= _SLUMP_THRESHOLD:
-            success_rate = len(productive_stops) / len(location_stops)
+            # Counts, not a success rate: a rate frames visits as scored attempts,
+            # and a blank is information about the water, not a failed attempt.
             return {
                 "type": "location_slump",
                 "location": location_stops[0]["location_name"],
                 "recent_blanks": len(recent_unproductive),
+                "productive_visits": len(productive_stops),
                 "total_visits": len(location_stops),
-                "historical_success_rate": round(success_rate, 2),
                 "message": (
-                    f"You've blanked at {location_stops[0]['location_name']} "
-                    f"{len(recent_unproductive)} times recently, though historically "
-                    f"it's been productive ({int(success_rate * 100)}% success rate "
-                    f"across {len(location_stops)} visits). "
-                    f"Want me to look at what's changed?"
+                    f"{len(recent_unproductive)} of your last {len(recent_stops)} logged visits "
+                    f"to {location_stops[0]['location_name']} had no fish, though "
+                    f"{len(productive_stops)} of your {len(location_stops)} logged visits "
+                    f"there did. Want me to look at what was different?"
                 ),
             }
     return None

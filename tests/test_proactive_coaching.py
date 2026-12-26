@@ -183,3 +183,20 @@ def test_enrich_session_empty_stops_returns_dict(db_conn):
     assert isinstance(result, dict)
     assert result["followup_questions"] == []
     assert result["proactive_coaching"] is None
+
+
+def test_slump_message_reports_counts_not_a_success_rate(db_conn):
+    """A blank is information about the water, so the note never scores visits as a rate."""
+    from src.services.trip_enrichment import detect_proactive_patterns
+
+    _add_session_with_stop(db_conn, "Byng Island", 1, ["channel catfish"], "2025-04-01")
+    _add_session_with_stop(db_conn, "Byng Island", 0, [], "2025-05-01")
+    _add_session_with_stop(db_conn, "Byng Island", 0, [], "2025-06-01")
+
+    current = [{"location_name": "Byng Island", "was_productive": False}]
+    result = detect_proactive_patterns(db_conn, current, user_id=1)
+
+    assert "success" not in result["message"].lower()
+    assert "%" not in result["message"]
+    assert "historical_success_rate" not in result
+    assert "1 of your 3 logged visits" in result["message"]

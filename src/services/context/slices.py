@@ -52,6 +52,7 @@ def build_records(
     user_id: int,
     escalate: bool = False,
     with_piscivore: bool = True,
+    exclude_session_id: int | None = None,
 ) -> RecordsSlice:
     """Species recorded at this place, from every grounded source we hold.
 
@@ -76,7 +77,7 @@ def build_records(
     )
     for rec in clean_species_records(db, external):
         _merge(found, rec)
-    for rec in _user_catch_records(db, place, species_filter, user_id):
+    for rec in _user_catch_records(db, place, species_filter, user_id, exclude_session_id):
         _merge(found, rec)
 
     if not found:
@@ -354,7 +355,11 @@ def _survey_records(db: Database, place: Place, species_filter: str | None) -> l
 
 
 def _user_catch_records(
-    db: Database, place: Place, species_filter: str | None, user_id: int
+    db: Database,
+    place: Place,
+    species_filter: str | None,
+    user_id: int,
+    exclude_session_id: int | None = None,
 ) -> list[SpeciesRecord]:
     """The user's own confirmed catches — the most trustworthy source there is."""
     if "stops" not in db.table_names():
@@ -364,13 +369,15 @@ def _user_catch_records(
         db.execute(
             "SELECT st.species_caught, s.date "
             "FROM stops st JOIN sessions s ON st.session_id = s.id "
-            "WHERE st.user_id = ? AND st.lat BETWEEN ? AND ? AND st.lng BETWEEN ? AND ?",
+            "WHERE st.user_id = ? AND st.lat BETWEEN ? AND ? AND st.lng BETWEEN ? AND ? "
+            "AND s.id IS NOT ?",
             [
                 user_id,
                 place.lat - deg,
                 place.lat + deg,
                 place.lng - deg,
                 place.lng + deg,
+                exclude_session_id,
             ],
         ).fetchall()
     )
@@ -1008,8 +1015,13 @@ def _fill_water_samples(db: Database, place: Place, out: ConditionsSlice, now: d
 # ── history ───────────────────────────────────────────────────────────────────
 
 
-def build_history(db: Database, place: Place, *, user_id: int) -> HistorySlice:
+def build_history(
+    db: Database, place: Place, *, user_id: int, exclude_session_id: int | None = None
+) -> HistorySlice:
     """The user's own record at this place — including blanks.
+
+    `exclude_session_id` leaves one trip out, so a reflection on a trip compares
+    it with the visits before it rather than counting the trip against itself.
 
     Blanks are half the analytical signal and the hardest behaviour to get,
     so they are counted explicitly rather than inferred from absence.
@@ -1022,13 +1034,15 @@ def build_history(db: Database, place: Place, *, user_id: int) -> HistorySlice:
         db.execute(
             "SELECT st.species_caught, st.was_productive, st.technique, s.date "
             "FROM stops st JOIN sessions s ON st.session_id = s.id "
-            "WHERE st.user_id = ? AND st.lat BETWEEN ? AND ? AND st.lng BETWEEN ? AND ?",
+            "WHERE st.user_id = ? AND st.lat BETWEEN ? AND ? AND st.lng BETWEEN ? AND ? "
+            "AND s.id IS NOT ?",
             [
                 user_id,
                 place.lat - deg,
                 place.lat + deg,
                 place.lng - deg,
                 place.lng + deg,
+                exclude_session_id,
             ],
         ).fetchall()
     )

@@ -568,7 +568,7 @@ def pins_for_sessions(db: Database, user_id: int, session_ids: list[int]) -> dic
 def get_session(db: Database, user_id: int, session_id: int) -> dict | None:
     rows = _rows(
         db,
-        "SELECT id, date, date_approx, rating, started_at, ended_at FROM sessions "
+        "SELECT id, date, date_approx, rating, started_at, ended_at, reflection FROM sessions "
         "WHERE id = ? AND user_id = ?",
         [session_id, user_id],
     )

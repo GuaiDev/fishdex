@@ -62,6 +62,7 @@ from src.models.spot_card import (
     SpotCard,
     WhyGatherBlock,
 )
+from src.models.trip import OutingFacts
 from src.services import spot_labels, terms
 from src.services.context import translate
 from src.services.new_to_you import MIN_SPECIES_FOR_HOOK, is_caught
@@ -247,6 +248,67 @@ def render_history(history: HistorySlice) -> str:
         lines.append(f"- caught here: {', '.join(history.species_caught)}")
     if history.techniques_used:
         lines.append(f"- techniques tried: {', '.join(history.techniques_used)}")
+    return "\n".join(lines)
+
+
+def render_prior_visits(history: HistorySlice | None) -> str:
+    """The angler's visits to this water before the outing being reflected on.
+
+    Every line carries its label. A water with no earlier visit says so as a
+    first look, because a blank there is the first reading of that water and
+    not a drop from anything.
+    """
+    label = "[your log]"
+    if history is None or history.visits == 0:
+        return (
+            "### Earlier visits to this water\n"
+            f"- none logged before this outing: this was a first look at this water {label}"
+        )
+    lines = [
+        "### Earlier visits to this water",
+        f"- {history.visits} earlier visit(s): {history.productive_visits} with fish, "
+        f"{history.blanks} blank {label}",
+    ]
+    if history.last_visit:
+        lines.append(f"- most recent earlier visit: {history.last_visit} {label}")
+    if history.species_caught:
+        lines.append(f"- caught here before: {', '.join(history.species_caught)} {label}")
+    if history.techniques_used:
+        tried = ", ".join(history.techniques_used)
+        lines.append(f"- techniques tried here before: {tried} {label}")
+    return "\n".join(lines)
+
+
+def render_outing(outing: OutingFacts) -> str:
+    """The outing itself: when, what each stop yielded, and the conditions snapshot.
+
+    Blanks are printed as blanks. The conditions are the snapshot taken when the
+    trip was logged, each with its source or the reason it is missing.
+    """
+    label = "[your log]"
+    lines = [f"### This outing (trip {outing.session_id})"]
+    lines.append(f"- date: {outing.date or '(none: the trip has no date)'} {label}")
+    if outing.season:
+        lines.append(f"- season: {outing.season} [calendar, from the trip date]")
+    if outing.time_of_day:
+        lines.append(f"- time of day: {outing.time_of_day} {label}")
+    for i, stop in enumerate(outing.stops, 1):
+        where = stop.name or "(unnamed stop)"
+        if stop.is_blank:
+            result = "no fish logged (a blank)"
+        elif stop.species_caught:
+            result = f"caught {', '.join(stop.species_caught)}"
+        else:
+            result = "marked productive, species not named"
+        line = f"- stop {i}, {where}: {result} {label}"
+        if stop.technique:
+            line += f"; technique: {stop.technique} {label}"
+        lines.append(line)
+    if not outing.stops:
+        lines.append(f"- no stops were logged for this trip {label}")
+    lines.append("### Conditions when logged")
+    for name, field in outing.conditions.items():
+        lines.append(f"- {name}: {field.explain()}")
     return "\n".join(lines)
 
 
