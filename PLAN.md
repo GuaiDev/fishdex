@@ -12,7 +12,7 @@ Audit evidence behind this plan: the seven beta audits (`data/fishdex-beta-audit
 
 **What beta is not.** Not a second region, not open sign-up, not a managed database, not a store listing, not the aquarium, not social features. Section 6 lists everything deliberately pushed past beta so it does not drift back.
 
-**IDs are stable.** Phases are `BETA-P0` to `BETA-P7`. Work items are `P<n>.<m>`. Decisions are `DL-<n>`. Deferred items are `DEF-<n>`. Never renumber. Never delete. A superseded decision gets a new `DL` entry that names the old one.
+**IDs are stable.** Phases are `BETA-P0` to `BETA-P7`, plus the after-beta `POST-BETA-P8`. Work items are `P<n>.<m>`. Decisions are `DL-<n>`. Deferred items are `DEF-<n>`. Never renumber. Never delete. A superseded decision gets a new `DL` entry that names the old one.
 
 **Each work item is one Claude Code prompt.** It names the area of the code, what to build, and the check that proves it is done. When writing the prompt, paste the item, add "read CLAUDE.md and PLAN.md first", and paste the "done when" line as the acceptance test. Items marked **captain** are not prompts: they need the captain's own hands (a CLI login) or a decision.
 
