@@ -45,6 +45,7 @@ export function initMap(root, { goto }) {
   let newToMe = false;
   let selectedId = null;
   let pickingLocation = false;
+  let pickingFish = false; // the next tap asks "what fish can be here"
   let showMine = false;
   let inflight = null;
   let booted = false;
@@ -125,7 +126,7 @@ export function initMap(root, { goto }) {
       style: (f) => WATER_STYLE[f.properties.type] || WATER_STYLE.river,
       onEachFeature: (f, layer) => {
         layer.bindTooltip(h('span', null, f.properties.name), { sticky: true });
-        layer.on('click', (ev) => { L.DomEvent.stop(ev); if (!pickLocation(ev)) selectSection(f); });
+        layer.on('click', (ev) => { L.DomEvent.stop(ev); if (!pickPoint(ev)) selectSection(f); });
       },
     }).addTo(waterLayer);
     // Lakes the data has no outline for: a name on the map, still pickable.
@@ -136,7 +137,7 @@ export function initMap(root, { goto }) {
         icon: L.divIcon({ className: 'lake-label', html: '', iconSize: [0, 0] }),
         keyboard: false,
       }).bindTooltip(h('span', null, p.display_name || p.name), { permanent: true, direction: 'center', className: 'lake-tip' })
-        .on('click', (ev) => { L.DomEvent.stop(ev); if (!pickLocation(ev)) selectWater({
+        .on('click', (ev) => { L.DomEvent.stop(ev); if (!pickPoint(ev)) selectWater({
           id: p.water_body_id, name: p.display_name || p.name, subtitle: p.type_label,
           lat, lng, jurisdiction: p.jurisdiction, note: p.note,
         }); })
@@ -155,7 +156,7 @@ export function initMap(root, { goto }) {
         renderer: canvas, radius: p.tier === 1 ? 9 : p.tier === 2 ? 7 : 5.5,
         color: '#fff', weight: 1.5, fillColor: kindColor(p.kind), fillOpacity: 0.95,
       }).bindTooltip(h('span', null, p.title), { direction: 'top' })
-        .on('click', (ev) => { L.DomEvent.stop(ev); if (!pickLocation(ev)) selectSpot(p.spot_id, f); })
+        .on('click', (ev) => { L.DomEvent.stop(ev); if (!pickPoint(ev)) selectSpot(p.spot_id, f); })
         .addTo(spotLayer);
     }
   }
@@ -231,11 +232,17 @@ export function initMap(root, { goto }) {
 
   function clearSelection() {
     selectedId = null;
+    pickingFish = false;
     mine.dismiss();
     if (ring) { ring.remove(); ring = null; }
     store.clearPlace();
     refresh();
     renderOverview();
+  }
+  // A tap while the angler is choosing a place: for a trip, or for "what fish can be here".
+  function pickPoint(ev) {
+    if (pickingFish) { askFishAt(ev.latlng); return true; }
+    return pickLocation(ev);
   }
   function pickLocation(ev) {
     if (!pickingLocation) return false;
@@ -251,7 +258,7 @@ export function initMap(root, { goto }) {
   }
 
   map.on('click', (ev) => {
-    if (!pickLocation(ev) && (selectedId || store.get().place)) clearSelection();
+    if (!pickPoint(ev) && (selectedId || store.get().place)) clearSelection();
   });
   window.addEventListener('fishdex:pick-location', () => {
     pickingLocation = true;
@@ -260,6 +267,55 @@ export function initMap(root, { goto }) {
       h('button', { class: 'btn', type: 'button', onclick: () => goto('log') }, 'Cancel'));
     panel.classList.add('open');
   });
+
+  // ── what fish can be here (beta) ─────────────────────────────────────────
+  const fishFeatureOn = () => Boolean(labels && labels.features && labels.features.species_at);
+
+  function startFishPick() {
+    pickingFish = true;
+    fill(panel, h('div', { class: 'panel-head' }, h('h2', null, 'What fish can be here?'), closeBtn()),
+      h('p', null, 'Tap the water on the map.'));
+    panel.classList.add('open');
+  }
+
+  async function askFishAt({ lat, lng }) {
+    pickingFish = false;
+    mine.dismiss();
+    store.clearPlace();
+    selectedId = `fish:${lat},${lng}`;
+    highlight(lat, lng);
+    renderLoading('What fish can be here');
+    try {
+      const d = await api.speciesAt(lat, lng);
+      if (selectedId === `fish:${lat},${lng}`) renderFishAt(d);
+    } catch (e) {
+      renderError(e);
+    }
+  }
+
+  function renderFishAt(d) {
+    const fish = (s) => h('li', null,
+      h('b', null, s.name), s.scientific_name ? h('i', { class: 'sci' }, ' ' + s.scientific_name) : null,
+      s.highlight ? h('span', { class: 'tag' }, ' ' + s.highlight) : null,
+      h('div', { class: 'muted small' }, `${s.evidence === 'survey' ? 'Survey' : 'Sighting'} · ${s.cite}`,
+        s.observer ? ' · ' : null, observerCredit(s)));
+    const place = d.place;
+    fill(panel,
+      h('div', { class: 'panel-head' },
+        h('div', null, h('p', { class: 'kicker' }, place.label || 'Water'),
+          h('h2', null, place.water_name || d.title)), closeBtn()),
+      h('p', { class: 'muted' }, d.scope_line),
+      place.note ? h('p', { class: 'note' }, place.note) : null,
+      d.empty_text ? h('p', null, d.empty_text) : null,
+      // A group with no fish is not drawn: there is no "none here" heading.
+      ...(d.empty_key ? [] : d.groups.filter((g) => g.species.length).map((g) =>
+        h('section', null, h('h3', null, g.title), h('ul', { class: 'species' }, g.species.map(fish))))),
+      ...d.notes.map((n) => h('p', { class: 'note' }, n)),
+      d.coverage_notice ? h('p', { class: 'note' }, d.coverage_notice) : null,
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', type: 'button', onclick: startFishPick }, 'Try another spot')));
+    panel.classList.add('open');
+  }
 
   // The guide strip or the coach can change the place too: follow it.
   store.subscribe((s) => {
@@ -294,7 +350,7 @@ export function initMap(root, { goto }) {
   }
 
   function renderOverview(sections, spots) {
-    if (selectedId || pickingLocation) return;
+    if (selectedId || pickingLocation || pickingFish) return;
     const counts = spots ? spots.meta.kind_counts : null;
     fill(panel,
       h('p', { class: 'kicker' }, 'Explore'),
@@ -305,7 +361,9 @@ export function initMap(root, { goto }) {
         h('span', null, h('b', null, k.chip), ' ', h('span', { class: 'muted' }, k.one_liner)),
         h('span', { class: 'num' }, String(counts[k.kind] ?? 0))))) : null,
       spots && spots.meta.notes && spots.meta.notes.length
-        ? h('p', { class: 'note' }, spots.meta.notes.join(' ')) : null);
+        ? h('p', { class: 'note' }, spots.meta.notes.join(' ')) : null,
+      fishFeatureOn()
+        ? h('button', { class: 'btn', type: 'button', onclick: startFishPick }, 'What fish can be here?') : null);
     panel.classList.remove('open');
   }
 

@@ -119,6 +119,10 @@ export const attributions = () => request('/attributions');
 
 export const mapLabels = () => request('/map/spots/labels');
 
+// Beta (server flag FISHDEX_SPECIES_AT): which fish are on record on the water at a tapped point.
+export const speciesAt = (lat, lng) =>
+  request(`/map/species-at?${new URLSearchParams({ lat, lng })}`);
+
 export function mapSections({ bbox, tier = 2, signal } = {}) {
   const q = new URLSearchParams({ tier });
   if (bbox) q.set('bbox', bbox.join(','));

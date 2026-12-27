@@ -11,6 +11,7 @@ DEFAULT_JURISDICTION_ENV = "FISHDEX_DEFAULT_JURISDICTION"
 DEMO_CENTER_ENV = "FISHDEX_DEMO_CENTER"
 DEFAULT_REGION_NAME_ENV = "FISHDEX_DEFAULT_REGION_NAME"
 MEMORY_BUDGET_ENV = "MEMORY_BUDGET_MB"
+SPECIES_AT_ENV = "FISHDEX_SPECIES_AT"
 
 _FALLBACK_JURISDICTION = "CA-ON"
 _FALLBACK_CENTER = (-79.7, 43.45)  # (lon, lat)
@@ -30,6 +31,15 @@ def memory_budget_mb() -> int:
     if budget <= 0:
         raise ValueError(f"{MEMORY_BUDGET_ENV} must be a positive integer")
     return budget
+
+
+def species_at_enabled() -> bool:
+    """Is the "what fish can be here" feature on? Off unless ``FISHDEX_SPECIES_AT`` is 1/true/on.
+
+    A beta flag, not a setting a user can change: the API answers 404 for the route
+    and the client draws nothing while it is off.
+    """
+    return os.environ.get(SPECIES_AT_ENV, "").strip().lower() in {"1", "true", "yes", "on"}
 
 
 def default_jurisdiction() -> str:
