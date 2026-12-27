@@ -619,3 +619,42 @@ def test_the_route_answers_when_the_flag_is_set(client, db, monkeypatch):
     assert client.get("/map/spots/labels").json()["features"] == {"species_at": True}
     assert client.get("/map/species-at", params={"lat": 91, "lng": 0}).status_code == 422
     assert client.get("/map/species-at").status_code == 422
+
+
+def test_two_scientific_names_for_one_fish_are_listed_once_through_the_route(
+    client, db, monkeypatch
+):
+    """A synonym (iNaturalist) and the file's name (GBIF) for one fish must be one entry.
+
+    Before the merge this raised in the response model and the route answered 500.
+    """
+    monkeypatch.setenv("FISHDEX_SPECIES_AT", "1")
+    inat(db, "pike", "2025-05-01", *NEAR)
+    sci, common = FISH["pike"]
+    upsert_gbif_observations(
+        db,
+        [
+            GBIFObservation(
+                gbif_key=next(_ids),
+                species="Esox americanus lucius",  # a synonym: another binomial, same common name
+                common_name=common,
+                taxon_key=1,
+                lat=NEAR[0],
+                lng=NEAR[1],
+                observed_on=date(2024, 6, 1),
+                dataset_name="ROM",
+                basis_of_record="HUMAN_OBSERVATION",
+                coordinate_uncertainty_m=10,
+                jurisdiction="CA-ON",
+            )
+        ],
+    )
+    import src.storage.database as database
+
+    shutil.copy(db.conn.execute("PRAGMA database_list").fetchone()[2], database.DB_PATH)
+
+    resp = client.get("/map/species-at", params={"lat": MOUTH_TAP[0], "lng": MOUTH_TAP[1]})
+
+    assert resp.status_code == 200
+    shown = [s["name"] for g in resp.json()["groups"] for s in g["species"]]
+    assert shown.count("Northern Pike") == 1
