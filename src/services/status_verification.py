@@ -218,6 +218,13 @@ def apply_verified_statuses(
 
     db.conn.commit()
     total = db["species_ranges"].count
+    # A second authority's export can cover only a subset of the species
+    # already verified. Report the seed's remaining gap, not total minus the
+    # number touched by this particular run.
+    left_unverified = sum(
+        not bool(r.get("status_source") and r.get("status_last_checked_at"))
+        for r in db["species_ranges"].rows
+    )
     registry_total = registry_species_count(registry)
     unmatched_registry = sorted(
         {
@@ -229,7 +236,7 @@ def apply_verified_statuses(
 
     summary = {
         "verified": verified,
-        "left_unverified": total - verified,
+        "left_unverified": left_unverified,
         "skipped_not_in_registry": skipped,
         "matched_no_usable_status": matched_no_usable_status,
         "registry_entries": registry_total,
@@ -239,7 +246,7 @@ def apply_verified_statuses(
         "source": source,
         "source_url": source_url,
         "note": (
-            f"{total - verified} species remain unverified and continue to fail "
+            f"{left_unverified} species remain unverified and continue to fail "
             "closed: flagged as potentially listed, targeting guidance withheld."
         ),
     }
