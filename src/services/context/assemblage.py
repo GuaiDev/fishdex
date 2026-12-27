@@ -699,13 +699,19 @@ def _grade(db: Database, records: list[_Rec], out: Assemblage, cls: str, today: 
         by_species.setdefault(_species_key(rec.species), []).append(rec)
     recent_from = today.year - RECENT_YEARS
 
-    for recs in by_species.values():
+    merged: dict[str, tuple[list[_Rec], object]] = {}
+    for key, recs in by_species.items():
+        common = next((r.common_name for r in recs if r.common_name), None)
+        status = _status_row(db, recs[0].species, common)
+        fish = status.species.lower() if status is not None else key
+        merged.setdefault(fish, ([], status))[0].extend(recs)
+
+    for recs, status in merged.values():
         evidence = [r for r in recs if r.precise and r.year and r.year >= HISTORICAL_CUTOFF_YEAR]
         sci = recs[0].species
         common = next((r.common_name for r in recs if r.common_name), None)
         # A listed fish is counted from any record, however old or vague: the care
         # message is about what was ever recorded here, not about what is graded.
-        status = _status_row(db, sci, common)
         if status is not None and status_known_listed(status):
             out.protected += 1
             continue
