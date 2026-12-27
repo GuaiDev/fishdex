@@ -10,7 +10,6 @@ One app on top of the FishDex API, in the Lavish look. Plain files, no build ste
 | Trips | Live for signed-in users. Browse logged outings and open a trip to view its details or change its rating. |
 | Account | Live for signed-in users, opened from the name in the header. Shows your username and today's usage, links to attributions and the privacy note (`GET /privacy`, public; also linked from the connect dialog), the feedback control, and the explore dial from `/profile` (marked "Set by you" when you set it; save or clear it here). Sign out calls `POST /auth/logout`, forgets the token and opens the connect dialog. A revoked token lands there too. Demo mode asks you to sign in. |
 | Dex | Live collection from `/fishdex`; see collection usage below. Keeps the nearby species strip. |
-| Anglers, Theme | Unchanged Lavish mockups, sample data. Connected later. |
 
 What you pick on the map (a spot or a river) is shared state: it shows in the header, rides along as
 context on every coach question, and drives the nearby species strip.
@@ -67,5 +66,5 @@ saved token is dropped if the server address changes.
 The coach needs `ANTHROPIC_API_KEY` in `.env`, as for `make run`. Without it the coach shows the
 server's own message as an error.
 
-The server is rooted at the repo root on purpose: the app loads Leaflet, the Fraunces font and the
-unchanged mockups straight from `design/lavish/`.
+The server is rooted at the repo root on purpose: the app loads Leaflet and the Fraunces font
+straight from `design/lavish/`. The app embeds no mockup pages.
