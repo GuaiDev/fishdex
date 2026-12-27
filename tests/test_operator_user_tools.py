@@ -1,6 +1,8 @@
 """delete-user and export-user: one angler's data goes or is exported, nobody else's."""
 
 import json
+import sqlite3
+from contextlib import closing
 
 import pytest
 from typer.testing import CliRunner
@@ -9,6 +11,7 @@ from src.cli.main import app
 from src.storage.ownership import (
     EXPORT_SECTIONS,
     PERSONAL_TABLES,
+    TABLE_OWNERSHIP,
     UNOWNED_PERSONAL_TABLES,
     count_user_rows,
     owner_predicates,
@@ -180,3 +183,104 @@ def test_export_counts_match_database(world, tmp_path):
     assert data["profile"]["users"][0]["username"] == "Victim"
     assert all(r["user_id"] == VICTIM for r in data["sessions"]["sessions"])
     assert "token" not in json.dumps(data["profile"])
+
+
+def test_export_users_personal_only_and_restorable(world, tmp_path, monkeypatch):
+    from pathlib import Path
+
+    import src.storage.database as database
+
+    db, _ = world
+    source = Path(db.conn.execute("PRAGMA database_list").fetchone()[2])
+    monkeypatch.setattr(database, "DB_PATH", source)
+
+    def no_migrations(*args):
+        pytest.fail("Backup commands must never migrate the source")
+
+    monkeypatch.setattr(database, "migrate", no_migrations)
+    # Even an unclassified table containing private-looking data is excluded.
+    db.execute("CREATE TABLE future_unknown (secret TEXT)")
+    db.execute("INSERT INTO future_unknown VALUES ('not allowlisted')")
+    db.conn.commit()
+    before = list(db.conn.iterdump())
+    out = tmp_path / "personal.db"
+    result = CliRunner().invoke(app, ["export-users", "--out", str(out)])
+    assert result.exit_code == 0, result.output
+    assert out.stat().st_mode & 0o777 == 0o600
+    expected = {t for t in db.table_names() if TABLE_OWNERSHIP.get(t) == "personal"}
+    with closing(sqlite3.connect(out)) as restored:
+        names = {
+            r[0] for r in restored.execute("SELECT name FROM sqlite_master WHERE type='table'")
+        }
+        assert names == expected
+        for table in sorted(expected):
+            actual = restored.execute(f'SELECT * FROM "{table}"').fetchall()
+            original = db.execute(f'SELECT * FROM "{table}"').fetchall()
+            if table == "sqlite_sequence":
+                original = [r for r in original if r[0] in expected]
+            assert actual == original, table
+        assert restored.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+        assert restored.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 3
+    assert list(db.conn.iterdump()) == before
+    # Refuse the live path, existing backups, and symlinks without changing them.
+    link = tmp_path / "link.db"
+    link.symlink_to(source)
+    for existing in (source, out, link):
+        assert CliRunner().invoke(app, ["export-users", "--out", str(existing)]).exit_code == 1
+    assert list(db.conn.iterdump()) == before
+
+
+def test_export_users_reads_committed_wal_and_cleans_failure(tmp_path):
+    from src.storage.backup import export_users
+
+    source = tmp_path / "wal.db"
+    with closing(sqlite3.connect(source)) as db:
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, username TEXT, payload BLOB)")
+        db.execute("INSERT INTO users VALUES (1, ?, ?)", ("O'Brien 🐟", b"\x00\xff"))
+        db.commit()
+        out = tmp_path / "export.db"
+        assert export_users(source, out) == {"users": 1}
+        with closing(sqlite3.connect(out)) as restored:
+            assert restored.execute("SELECT * FROM users").fetchall() == [
+                (1, "O'Brien 🐟", b"\x00\xff")
+            ]
+        # A schema that cannot be copied must not leave a plausible partial backup.
+        db.create_collation("local_only", lambda a, b: (a > b) - (a < b))
+        db.execute("CREATE TABLE pins (value TEXT COLLATE local_only)")
+        db.commit()
+        broken = tmp_path / "broken.db"
+        with pytest.raises(sqlite3.Error):
+            export_users(source, broken)
+        assert not broken.exists()
+
+
+def test_export_users_missing_source_does_not_create_database(tmp_path, monkeypatch):
+    import src.storage.database as database
+
+    source = tmp_path / "absent" / "fishing.db"
+    out = tmp_path / "backup.db"
+    monkeypatch.setattr(database, "DB_PATH", source)
+    result = CliRunner().invoke(app, ["export-users", "--out", str(out)])
+    assert result.exit_code == 1
+    assert not source.exists()
+    assert not out.exists()
+
+
+def test_full_database_restore_drill(world, tmp_path):
+    """The documented online-backup/restore procedure, onto fresh local storage."""
+    db, _ = world
+    # WAL forces the backup API to include rows absent from the main file alone.
+    db.execute("PRAGMA journal_mode=WAL")
+    backup_path = tmp_path / "offsite.db"
+    with closing(sqlite3.connect(backup_path)) as backup:
+        db.conn.backup(backup)
+    fresh_volume = tmp_path / "fresh-volume"
+    fresh_volume.mkdir()
+    with closing(sqlite3.connect(backup_path)) as backup:
+        with closing(sqlite3.connect(fresh_volume / "fishing.db")) as restored:
+            backup.backup(restored)
+            assert restored.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+            assert list(restored.iterdump()) == list(db.conn.iterdump())
+            assert restored.execute("SELECT COUNT(*) FROM catches").fetchone()[0] == 2
+            assert restored.execute("SELECT COUNT(*) FROM pins").fetchone()[0] == 2
