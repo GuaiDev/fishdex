@@ -213,11 +213,12 @@ IssueKind = Literal[
     "segment_conflict",  # segments already claimed by an earlier stretch
     "empty_stretch",  # overrides and conflicts left no segments to publish
     "unknown_ogf_id",  # include_ogf_ids names a segment not in the network
+    "point_in_lake",  # a curated mouth or reach endpoint lies deep inside a lake outline
 ]
 
 # Kinds that stop a stretch from being published; the rest are warnings.
 BLOCKING_ISSUES: frozenset[str] = frozenset(
-    {"snap_failed", "outside_build_area", "no_path", "empty_stretch"},
+    {"snap_failed", "outside_build_area", "no_path", "empty_stretch", "point_in_lake"},
 )
 
 
@@ -241,6 +242,11 @@ class StretchBuildReport(BaseModel):
     segments_assigned: int = 0
     candidates_total: int = 0
     uncovered_candidates: list[CandidateStretch] = Field(default_factory=list)
+    # Whether river lines were clipped at lake outlines in this build. False means the
+    # outlines were not available, so lines may still run across the lake.
+    lake_clipping: bool = False
+    # Metres of line cut off at a lake outline, by stretch.
+    clipped_m: dict[StretchId, float] = Field(default_factory=dict)
 
     @property
     def failed(self) -> list[StretchId]:

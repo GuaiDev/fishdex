@@ -1913,11 +1913,14 @@ def build_stretches_cmd(
         candidate_toml,
         load_curation,
         load_network,
+        resolve_lake_shapes,
     )
 
     db = get_db()
-    segments = load_network(load_curation(Path(curation)))
-    report = build_stretches(db, Path(curation), segments)
+    loaded = load_curation(Path(curation))
+    segments = load_network(loaded)
+    lakes = resolve_lake_shapes(loaded)
+    report = build_stretches(db, Path(curation), segments, lakes=lakes)
 
     table = Table(title=f"Fishing stretches — {report.jurisdiction}")
     table.add_column("metric")
@@ -1927,6 +1930,7 @@ def build_stretches_cmd(
     table.add_row("built", str(len(report.built)))
     table.add_row("disabled", str(len(report.disabled)))
     table.add_row("failed", str(len(report.failed)))
+    table.add_row("lines clipped at a lake", str(len(report.clipped_m)))
     table.add_row("segments assigned", f"{report.segments_assigned:,}")
     table.add_row("candidates clustered", str(report.candidates_total))
     table.add_row("candidates not covered", str(len(report.uncovered_candidates)))
@@ -1949,8 +1953,17 @@ def build_stretches_cmd(
             )
             console.print(candidate_toml(cand), markup=False, highlight=False)
 
+    if not report.lake_clipping:
+        console.print(
+            "[bold yellow]Lake outlines were not available: river lines were not clipped and "
+            "mouths were not checked against a lake. Run again once the OHN waterbody layer "
+            "answers; coverage-check fails on this.[/bold yellow]"
+        )
+    for stretch_id, metres in sorted(report.clipped_m.items()):
+        console.print(f"[dim]{stretch_id}: {metres / 1000:.2f} km of line cut at the lake[/dim]")
+
     # Replacing stretches cleared their anchors, so this is not optional.
-    _print_anchor_report(build_anchors(db, Path(curation), segments))
+    _print_anchor_report(build_anchors(db, Path(curation), segments, lakes=lakes))
     _print_spot_report(_build_spots(db, Path(curation)))
 
     if report.failed:
@@ -1987,13 +2000,15 @@ def build_anchors_cmd(
     from pathlib import Path
 
     from src.services.stretch_anchors import build_anchors
+    from src.services.stretches import load_curation, resolve_lake_shapes
 
     fetch = None
     if cache_only:
         osm = importlib.import_module("src.ingest.global.osm")
         fetch = partial(osm.fetch_stream_corridor, cache_only=True)
     db = get_db()
-    _print_anchor_report(build_anchors(db, Path(curation), fetch_corridor=fetch))
+    lakes = resolve_lake_shapes(load_curation(Path(curation)))
+    _print_anchor_report(build_anchors(db, Path(curation), fetch_corridor=fetch, lakes=lakes))
     # Spots are derived from the anchors just rebuilt.
     if not skip_spots:
         _print_spot_report(_build_spots(db, Path(curation)))
@@ -2219,6 +2234,18 @@ def _print_anchor_report(report) -> None:
             f"[yellow]{len(report.osm_not_fetched)} of {report.stretches} stretches have no "
             "OpenStreetMap data (their spots show getting-there as not fetched):[/yellow] "
             + ", ".join(report.osm_not_fetched)
+        )
+    if report.osm_empty_unconfirmed:
+        console.print(
+            f"[yellow]{len(report.osm_empty_unconfirmed)} of {report.stretches} stretches got an "
+            "empty answer from Overpass that a second ask did not confirm (their cards say "
+            "not checked, not none found; run the build again):[/yellow] "
+            + ", ".join(report.osm_empty_unconfirmed)
+        )
+    if report.osm_confirmed_empty:
+        console.print(
+            f"{len(report.osm_confirmed_empty)} stretches have no dams or access points "
+            "mapped, confirmed on a second ask: " + ", ".join(report.osm_confirmed_empty)
         )
     if report.stretches == 0:
         console.print(

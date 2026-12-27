@@ -21,6 +21,8 @@ The main river is two stretches split at the Maple Creek confluence
 (upper r1-r5, lower r6-r10), and Maple Creek is a third.
 """
 
+import importlib
+
 import pytest
 
 from src.models.stretch import FishingStretch, StretchSegment
@@ -713,6 +715,8 @@ def _cli(monkeypatch, tmp_path):
     import src.storage.database as database
 
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "cli.db")
+    # The commands look up lake outlines; a test never asks the live OHN service.
+    monkeypatch.setattr("src.services.stretches.resolve_lake_shapes", lambda curation: None)
     return cli
 
 
@@ -731,15 +735,16 @@ def test_build_stretches_rebuilds_anchors_from_the_same_network(monkeypatch, tmp
         network_calls.append(1)
         return segments
 
-    def build_stretches(db, path, segs):
+    def build_stretches(db, path, segs, lakes=None):
         order.append(("stretches", segs))
         return StretchBuildReport(jurisdiction="CA-ON", network_segments=len(segs), curated_total=0)
 
-    def build_anchors(db, path, segs=None):
+    def build_anchors(db, path, segs=None, lakes=None):
         order.append(("anchors", segs))
         return AnchorBuildReport(jurisdiction="CA-ON", stretches=61, anchors_total=7)
 
     monkeypatch.setattr("src.services.stretches.load_network", load_network)
+    monkeypatch.setattr("src.services.stretches.resolve_lake_shapes", lambda curation: None)
     monkeypatch.setattr("src.services.stretches.build_stretches", build_stretches)
     monkeypatch.setattr("src.services.stretch_anchors.build_anchors", build_anchors)
 
@@ -936,10 +941,11 @@ def test_build_anchors_cache_only_flag_hands_the_builder_a_cache_only_fetcher(
     cli = _cli(monkeypatch, tmp_path)
     seen = {}
 
-    def fake(db, path, segments=None, fetch_corridor=None):
+    def fake(db, path, segments=None, fetch_corridor=None, lakes=None):
         seen["fetch"] = fetch_corridor
         return AnchorBuildReport(jurisdiction="CA-ON", stretches=0)
 
+    monkeypatch.setattr("src.services.stretches.resolve_lake_shapes", lambda curation: None)
     monkeypatch.setattr("src.services.stretch_anchors.build_anchors", fake)
     CliRunner().invoke(cli.app, ["build-anchors", "--cache-only"])
     assert seen["fetch"].keywords == {"cache_only": True}
@@ -948,3 +954,156 @@ def test_build_anchors_cache_only_flag_hands_the_builder_a_cache_only_fetcher(
     )
     CliRunner().invoke(cli.app, ["build-anchors"])
     assert seen["fetch"] is None
+
+
+# ── lake outlines and confirmed empties ───────────────────────────────────────
+
+
+def _lake_north_of(shore_lat):
+    from src.services.lake_clip import LakeShapes
+
+    south = shore_lat - 0.2
+    ring = [[-80.4, south], [-79.6, south], [-79.6, shore_lat], [-80.4, shore_lat], [-80.4, south]]
+    return LakeShapes({"Lake Test": {"type": "Polygon", "coordinates": [ring]}})
+
+
+def build_in_lake(db, path, lakes, fetch=nothing, segments=None):
+    from src.services.stretch_anchors import build_anchors
+
+    return build_anchors(
+        db,
+        path,
+        segments=network() if segments is None else segments,
+        fetch_corridor=fetch,
+        lakes=lakes,
+    )
+
+
+def test_a_stretch_with_no_shore_line_gets_its_mouth_where_the_line_meets_the_outline(
+    db, stretches
+):
+    """Sixteen Mile and Bronte: the trace runs on across the lake, so no pin is copied from it."""
+    stretches.write_text(curated_toml('lake = "Lake Test"'))
+    segs = [s for s in network() if s.ogf_id not in (990, 991)]  # no Great Lakes shore line
+    build_in_lake(db, stretches, _lake_north_of(43.03), segments=segs)
+
+    (m,) = by(db, "test-lower", "lake_mouth")
+    assert (m.lat, m.lon) == pytest.approx((43.03, LON), abs=1e-4)
+    assert m.name == "Lake Test"
+    assert m.source == "ohn_outline" and m.source_ref == "outline:test-lower"
+    assert m.ogf_id == 107  # r7 runs (LON, 43.04) -> (LON, 43.03)
+
+
+def test_a_stretch_without_a_lake_gets_no_outline_mouth(db, stretches):
+    segs = [s for s in network() if s.ogf_id not in (990, 991)]
+    build_in_lake(db, stretches, _lake_north_of(43.03), segments=segs)
+    assert by(db, "test-lower", "lake_mouth") == []
+
+
+def test_a_curated_mouth_wins_over_the_outline_crossing(db, stretches):
+    stretches.write_text(
+        curated_toml('lake = "Lake Test"\nmouth = { lat = 43.0, lon = -80.0, lake = "Lake Test" }')
+    )
+    segs = [s for s in network() if s.ogf_id not in (990, 991)]
+    build_in_lake(db, stretches, _lake_north_of(43.03), segments=segs)
+    (m,) = by(db, "test-lower", "lake_mouth")
+    assert m.source == "curated"
+
+
+def test_stored_segment_lines_stop_at_the_lake_outline(db, stretches):
+    from src.storage.stretch_anchors import list_segment_lines
+
+    stretches.write_text(curated_toml('lake = "Lake Test"'))
+    build_in_lake(db, stretches, _lake_north_of(43.035))
+
+    lines = {line.ogf_id: line for line in list_segment_lines(db, "test-lower")}
+    # r7 (43.04 -> 43.03) is cut 120 m into the lake; r8 to r10 lie wholly out in it.
+    assert {106, 107} <= set(lines) and not {108, 109, 110} & set(lines)
+    lats = [c[1] for c in lines[107].geometry["coordinates"]]
+    assert min(lats) == pytest.approx(43.035 - 0.0011, abs=0.0003)
+
+
+def test_without_outlines_nothing_is_clipped(db, stretches):
+    from src.storage.stretch_anchors import list_segment_lines
+
+    build(db, stretches)
+    assert len(list_segment_lines(db, "test-lower")) == 5
+
+
+def _status(db, sid):
+    from src.storage.stretch_anchors import list_osm_coverage
+
+    return list_osm_coverage(db, "CA-ON")[sid]
+
+
+def test_an_empty_corridor_is_recorded_as_a_confirmed_none_found(db, stretches):
+    from src.models.stretch_anchor import CONFIRMED_EMPTY_DETAIL
+
+    report = build(db, stretches, nothing)
+    assert report.osm_confirmed_empty == ["test-lower", "test-maple", "test-upper"]
+    assert report.osm_empty_unconfirmed == []
+    cov = _status(db, "test-lower")
+    assert cov.status == "fetched" and cov.detail == CONFIRMED_EMPTY_DETAIL
+
+
+def test_a_corridor_with_features_carries_no_empty_mark(db, stretches):
+    report = build(db, stretches, fetch_corridor)
+    assert "test-lower" not in report.osm_confirmed_empty
+    assert _status(db, "test-lower").detail == ""
+
+
+def test_an_unconfirmed_empty_is_not_none_found_and_does_not_count_as_an_outage(db, stretches):
+    OverpassUnconfirmedEmpty = importlib.import_module(
+        "src.ingest.global.osm"
+    ).OverpassUnconfirmedEmpty
+
+    calls = []
+
+    def unconfirmed(line, jurisdiction):
+        calls.append(1)
+        raise OverpassUnconfirmedEmpty("answered empty, second ask failed")
+
+    report = build(db, stretches, unconfirmed)
+
+    assert len(calls) == 3  # not abandoned after repeated failures: Overpass is answering
+    assert report.osm_empty_unconfirmed == ["test-lower", "test-maple", "test-upper"]
+    assert report.osm_not_fetched == [] and report.osm_skipped == []
+    assert {i.kind for i in report.issues} == {"osm_empty_unconfirmed"}
+    cov = _status(db, "test-lower")
+    assert cov.status == "empty_unconfirmed" and "unconfirmed" in cov.detail
+
+
+def test_an_unconfirmed_empty_keeps_the_last_builds_osm_anchors(db, stretches):
+    OverpassUnconfirmedEmpty = importlib.import_module(
+        "src.ingest.global.osm"
+    ).OverpassUnconfirmedEmpty
+
+    build(db, stretches, fetch_corridor)
+    before = {a["anchor_id"] for a in snapshot(db)[0]}
+
+    def unconfirmed(line, jurisdiction):
+        raise OverpassUnconfirmedEmpty("answered empty, second ask failed")
+
+    report = build(db, stretches, unconfirmed)
+    assert {a["anchor_id"] for a in snapshot(db)[0]} == before
+    assert _status(db, "test-lower").status == "fetched"  # it has OSM anchors from before
+    assert "test-lower" not in report.osm_empty_unconfirmed
+
+
+def test_the_cli_names_stretches_whose_empty_answer_was_not_confirmed(monkeypatch, tmp_path):
+    from typer.testing import CliRunner
+
+    cli = _cli(monkeypatch, tmp_path)
+    report = AnchorBuildReport(
+        jurisdiction="CA-ON",
+        stretches=5,
+        osm_empty_unconfirmed=["a-stretch"],
+        osm_confirmed_empty=["b-stretch"],
+    )
+    monkeypatch.setattr("src.services.stretch_anchors.build_anchors", lambda *a, **k: report)
+
+    result = CliRunner().invoke(cli.app, ["build-anchors", "--skip-spots"])
+    assert "1 of 5 stretches got an empty answer from Overpass that a second ask did not" in (
+        result.output.replace("\n", " ").replace("  ", " ")
+    )
+    assert "a-stretch" in result.output and "b-stretch" in result.output

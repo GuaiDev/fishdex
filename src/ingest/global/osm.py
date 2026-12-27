@@ -24,6 +24,13 @@ _OVERPASS_URLS = [
     "https://overpass.kumi.systems/api/interpreter",
 ]
 _RETRY_DELAYS = [5, 15, 30]  # seconds between attempts; 4 total (initial + 3 retries)
+# Overpass sometimes answers HTTP 200 with `elements: []` and no remark for a query that
+# has data (the same lower-Credit query returned 46 elements and then 0 within minutes).
+# An empty answer is therefore not believed until a second ask, this long after the
+# first, agrees. Only a confirmed empty is cached.
+_EMPTY_CONFIRM_DELAY_S = 10
+# Marks a cached empty answer as one that was asked twice and agreed both times.
+_CONFIRMED_EMPTY_KEY = "fishbot_confirmed_empty"
 _CACHE_DIR = Path("data/cache/osm")
 _CACHE_TTL_SECONDS = 2_592_000  # 30 days
 _USER_AGENT = "fishbot/1.0 (personal fishing assistant)"
@@ -114,6 +121,14 @@ class OverpassCacheMiss(RuntimeError):
     """
 
 
+class OverpassUnconfirmedEmpty(RuntimeError):
+    """Overpass answered with no elements and a second ask could not confirm it.
+
+    Neither "nothing is there" nor an outage: the service is answering, but an empty
+    answer from it is not evidence on its own. Never cached.
+    """
+
+
 def fetch_stream_corridor(
     line: list[tuple[float, float]],
     jurisdiction: str | None = None,
@@ -130,7 +145,9 @@ def fetch_stream_corridor(
     of them.
 
     Raises on an Overpass outage, after the usual retries. An empty list
-    means Overpass answered and found nothing — the two are different facts.
+    means Overpass answered and found nothing, twice — the two are different facts.
+    A piece whose empty answer a second ask could not confirm raises
+    `OverpassUnconfirmedEmpty`, a third fact: do not read it as "none found".
     With `cache_only`, never calls Overpass: a piece with no cached answer
     raises `OverpassCacheMiss`, which is a third fact (not asked), not an outage.
     """
@@ -245,6 +262,13 @@ def _overpass_query(query_str: str, cache_only: bool = False) -> dict:
     """POST to Overpass API with 30-day file cache. Sleeps 0.5s before live requests.
 
     With `cache_only`, a cache miss raises `OverpassCacheMiss` instead of calling out.
+
+    An answer with no elements is not trusted on its own: it is asked again after a
+    pause, and cached only when both answers are empty. A second answer with data
+    replaces the first. When the second ask fails, the empty answer is returned
+    uncached and `OverpassUnconfirmedEmpty` is raised, so a caller never reads an
+    unverified "nothing here" as a fact. A cached empty from before this check, with
+    no confirmation mark, is treated as not cached.
     """
     _CACHE_DIR.mkdir(parents=True, exist_ok=True)
     key = hashlib.sha256(query_str.encode()).hexdigest()[:16]
@@ -253,7 +277,13 @@ def _overpass_query(query_str: str, cache_only: bool = False) -> dict:
     if cache_file.exists():
         age = time.time() - cache_file.stat().st_mtime
         if age < _CACHE_TTL_SECONDS:
-            return json.loads(cache_file.read_text())
+            cached = json.loads(cache_file.read_text())
+            if cached.get("elements") or cached.get(_CONFIRMED_EMPTY_KEY):
+                return cached
+            # An empty answer cached before empties were confirmed: it may be one of
+            # the silent empties, so it is not evidence.
+            if cache_only:
+                raise OverpassCacheMiss("cached answer is an unconfirmed empty")
 
     if cache_only:
         raise OverpassCacheMiss("not in cache")
@@ -278,8 +308,12 @@ def _overpass_query(query_str: str, cache_only: bool = False) -> dict:
                 # Neither is data, and neither may be cached for 30 days.
                 if "runtime error" in str(data.get("remark", "")):
                     raise RuntimeError(f"Overpass runtime error: {data['remark']}")
+                if not data.get("elements"):
+                    data = _confirm_empty(query_str, data)
                 cache_file.write_text(json.dumps(data))
                 return data
+            except OverpassUnconfirmedEmpty:
+                raise
             except (
                 httpx.HTTPStatusError,
                 httpx.TimeoutException,
@@ -289,6 +323,36 @@ def _overpass_query(query_str: str, cache_only: bool = False) -> dict:
             ) as e:
                 last_exc = e
     raise last_exc
+
+
+def _confirm_empty(query_str: str, first: dict) -> dict:
+    """Ask once more after an empty answer; return the answer to cache.
+
+    Both empty: the first answer, marked confirmed. The second has data: the
+    second. The second fails or is itself an error page: `OverpassUnconfirmedEmpty`.
+    """
+    time.sleep(_EMPTY_CONFIRM_DELAY_S)
+    try:
+        response = httpx.post(
+            _OVERPASS_URLS[0],
+            data={"data": query_str},
+            headers={"User-Agent": _USER_AGENT},
+            timeout=90,
+        )
+        response.raise_for_status()
+        second = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise OverpassUnconfirmedEmpty(
+            f"Overpass answered with no elements and could not be asked again ({exc})"
+        ) from exc
+    if "runtime error" in str(second.get("remark", "")):
+        raise OverpassUnconfirmedEmpty(
+            f"Overpass answered with no elements, then failed on the second ask: {second['remark']}"
+        )
+    if second.get("elements"):
+        logger.warning("Overpass answered empty, then returned data for the same query")
+        return second
+    return {**first, _CONFIRMED_EMPTY_KEY: True}
 
 
 def _parse_water_feature(element: dict) -> WaterFeature | None:

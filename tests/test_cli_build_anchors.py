@@ -25,6 +25,8 @@ def test_build_anchors_initializes_schema_before_building(tmp_path, monkeypatch,
         calls.append(("spots", curation))
 
     monkeypatch.setattr(anchors, "build_anchors", build_anchors)
+    monkeypatch.setattr("src.services.stretches.load_curation", lambda path: None)
+    monkeypatch.setattr("src.services.stretches.resolve_lake_shapes", lambda curation: None)
     monkeypatch.setattr(cli, "_build_spots", build_spots)
     monkeypatch.setattr(cli, "_print_anchor_report", lambda report: None)
     monkeypatch.setattr(cli, "_print_spot_report", lambda report: None)

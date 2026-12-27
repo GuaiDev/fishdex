@@ -25,7 +25,7 @@ AnchorType = Literal["confluence", "dam", "tailwater", "lake_mouth", "access_poi
 DamKind = Literal["dam", "weir", "lock"]
 AccessKind = Literal["parking", "trail_head", "boat_launch", "fishing_spot", "road_crossing"]
 
-AnchorSource = Literal["ohn_topology", "osm", "curated"]
+AnchorSource = Literal["ohn_topology", "osm", "curated", "ohn_outline"]
 
 
 class StretchAnchor(BaseModel):
@@ -65,7 +65,7 @@ class StretchSegmentLine(BaseModel):
     stretch_id: StretchId
     jurisdiction: JurisdictionCode
     name: str | None = None
-    geometry: dict  # GeoJSON LineString
+    geometry: dict  # GeoJSON LineString, or MultiLineString where a lake outline cut it
 
 
 # ── build diagnostics ─────────────────────────────────────────────────────────
@@ -74,11 +74,17 @@ AnchorIssueKind = Literal[
     "osm_unavailable",  # Overpass failed for a stretch; OSM anchors carried over or absent
     "osm_not_cached",  # cache-only run, nothing cached; Overpass was not asked
     "osm_skipped",  # not tried: Overpass had failed for several stretches in a row
+    "osm_empty_unconfirmed",  # Overpass answered with nothing and a second ask did not confirm it
     "tailwater_unverified",  # a dam sits on water whose flow direction OHN has not verified
 ]
 
 
-OsmCoverageStatus = Literal["fetched", "not_fetched"]
+OsmCoverageStatus = Literal["fetched", "not_fetched", "empty_unconfirmed"]
+
+# Written to `StretchOsmCoverage.detail` when a stretch's corridor came back empty on two
+# asks. The listed-stretch gate reads it to tell a verified "nothing there" from a
+# `fetched` row that carries no anchors and no proof.
+CONFIRMED_EMPTY_DETAIL = "confirmed empty: two Overpass answers agreed"
 
 
 class StretchOsmCoverage(BaseModel):
@@ -87,7 +93,9 @@ class StretchOsmCoverage(BaseModel):
     This is what lets "no parking found" (OSM was read and held none) be told
     apart from "no parking looked up" (OSM was never read for this water, or the
     only attempts failed). A stretch whose latest fetch failed but which still
-    carries an earlier build's OSM anchors stays `fetched`.
+    carries an earlier build's OSM anchors stays `fetched`. `empty_unconfirmed` is
+    a third fact: Overpass answered with nothing and a second ask could not confirm
+    it, so no card may say "none found" for this water.
     """
 
     stretch_id: StretchId
@@ -96,7 +104,7 @@ class StretchOsmCoverage(BaseModel):
     checked_at: str
 
 
-_OSM_ISSUE_KINDS = ("osm_unavailable", "osm_not_cached", "osm_skipped")
+_OSM_ISSUE_KINDS = ("osm_unavailable", "osm_not_cached", "osm_skipped", "osm_empty_unconfirmed")
 
 
 class AnchorBuildIssue(BaseModel):
@@ -122,6 +130,10 @@ class AnchorBuildReport(BaseModel):
     # spots say "not fetched" for getting there, not "nothing found".
     osm_not_fetched: list[StretchId] = Field(default_factory=list)
     osm_fetched: int = 0
+    # Stretches whose corridor Overpass answered with nothing on two asks (a verified
+    # "none found"), and those whose empty answer a second ask could not confirm.
+    osm_confirmed_empty: list[StretchId] = Field(default_factory=list)
+    osm_empty_unconfirmed: list[StretchId] = Field(default_factory=list)
 
     def drop(self, reason: str, n: int = 1) -> None:
         self.dropped[reason] = self.dropped.get(reason, 0) + n

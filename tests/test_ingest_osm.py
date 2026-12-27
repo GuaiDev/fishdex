@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
 
 FIXTURE_DIR = Path(__file__).parent / "fixtures"
@@ -411,9 +412,89 @@ def test_corridor_caches_and_an_empty_answer_is_not_an_error(tmp_path):
 
     osm = importlib.import_module("src.ingest.global.osm")
     first, post = _corridor(osm, tmp_path, {"elements": []})
-    assert first == [] and post.call_count == 1
+    assert first == [] and post.call_count == 2  # an empty answer is asked twice
     again, post2 = _corridor(osm, tmp_path, {"elements": [{"surprise": True}]})
     assert again == [] and post2.call_count == 0  # served from cache
+
+
+def _query(osm, tmp_path, responses, cache_only=False):
+    """Run `_overpass_query` against a scripted series of answers; return (result, post)."""
+    with (
+        patch("httpx.post", side_effect=responses) as post,
+        patch("time.sleep"),
+        patch.object(osm, "_CACHE_DIR", tmp_path),
+    ):
+        return osm._overpass_query("[out:json];q;", cache_only=cache_only), post
+
+
+def test_an_empty_answer_that_a_second_ask_fills_is_replaced_not_cached_empty(tmp_path):
+    """The silent empty: HTTP 200, no elements, no remark, for a query that has data."""
+    osm = importlib.import_module("src.ingest.global.osm")
+    empty = _make_mock_response({"elements": []})
+    data = _make_mock_response({"elements": [{"type": "node", "id": 1}]})
+
+    result, post = _query(osm, tmp_path, [empty, data])
+
+    assert result["elements"] == [{"type": "node", "id": 1}]
+    assert post.call_count == 2
+    cached = json.loads(next(tmp_path.glob("*.json")).read_text())
+    assert cached["elements"] and "fishbot_confirmed_empty" not in cached
+
+
+def test_an_empty_answer_confirmed_twice_is_cached_with_its_proof(tmp_path):
+    osm = importlib.import_module("src.ingest.global.osm")
+    empty = _make_mock_response({"elements": []})
+
+    result, post = _query(osm, tmp_path, [empty, empty])
+    assert result["elements"] == [] and post.call_count == 2
+    cached = json.loads(next(tmp_path.glob("*.json")).read_text())
+    assert cached["fishbot_confirmed_empty"] is True
+
+    again, post2 = _query(osm, tmp_path, [])  # no answers scripted: must come from cache
+    assert again["elements"] == [] and post2.call_count == 0
+
+
+def test_an_empty_answer_the_second_ask_cannot_confirm_is_raised_and_never_cached(tmp_path):
+    osm = importlib.import_module("src.ingest.global.osm")
+    empty = _make_mock_response({"elements": []})
+    timed_out = _make_mock_response({"elements": [], "remark": "runtime error: Query timed out"})
+
+    with pytest.raises(osm.OverpassUnconfirmedEmpty):
+        _query(osm, tmp_path, [empty, timed_out])
+    assert not list(tmp_path.glob("*.json"))
+
+    with pytest.raises(osm.OverpassUnconfirmedEmpty):
+        _query(osm, tmp_path, [empty, httpx.ConnectError("down")])
+    assert not list(tmp_path.glob("*.json"))
+
+
+def test_a_cached_empty_from_before_confirmation_is_not_evidence(tmp_path):
+    """Caches written before empties were confirmed hold silent empties as facts."""
+    import hashlib
+
+    osm = importlib.import_module("src.ingest.global.osm")
+    query = "[out:json];q;"
+    key = hashlib.sha256(query.encode()).hexdigest()[:16]
+    (tmp_path / f"{key}.json").write_text(json.dumps({"elements": []}))
+
+    with pytest.raises(osm.OverpassCacheMiss):
+        _query(osm, tmp_path, [], cache_only=True)
+
+    data = _make_mock_response({"elements": [{"type": "node", "id": 2}]})
+    result, post = _query(osm, tmp_path, [data])
+    assert result["elements"] and post.call_count == 1
+
+
+def test_corridor_surfaces_an_unconfirmed_empty_instead_of_none_found(tmp_path):
+    osm = importlib.import_module("src.ingest.global.osm")
+    empty = _make_mock_response({"elements": []})
+    with (
+        patch("httpx.post", side_effect=[empty, httpx.ConnectError("down")]),
+        patch("time.sleep"),
+        patch.object(osm, "_CACHE_DIR", tmp_path),
+        pytest.raises(osm.OverpassUnconfirmedEmpty),
+    ):
+        osm.fetch_stream_corridor(CORRIDOR_LINE, "CA-ON")
 
 
 def test_corridor_with_no_line_makes_no_request(tmp_path):
@@ -539,7 +620,7 @@ def test_shore_structures_cache_and_an_empty_answer_is_not_an_error(tmp_path):
 
     osm = importlib.import_module("src.ingest.global.osm")
     first, post = _shore(osm, tmp_path, {"elements": []})
-    assert first == [] and post.call_count == 1
+    assert first == [] and post.call_count == 2  # an empty answer is asked twice
     again, post2 = _shore(osm, tmp_path, {"elements": [{"surprise": True}]})
     assert again == [] and post2.call_count == 0  # served from cache
 
@@ -570,12 +651,12 @@ def test_overpass_runtime_error_is_retried_and_never_cached(tmp_path):
     good = _make_mock_response({"elements": []})
 
     with (
-        patch("httpx.post", side_effect=[bad, html, good]) as post,
+        patch("httpx.post", side_effect=[bad, html, good, good]) as post,
         patch("time.sleep"),
         patch.object(osm, "_CACHE_DIR", tmp_path),
     ):
         assert osm.fetch_stream_corridor(CORRIDOR_LINE) == []
-    assert post.call_count == 3
+    assert post.call_count == 4  # two failures, then the empty answer and its confirmation
     assert len(list(tmp_path.glob("*.json"))) == 1  # only the good answer
 
     with (
