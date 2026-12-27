@@ -23,7 +23,7 @@ Rendering rules, applied uniformly:
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from src.models.angler_profile import AnglerProfile
 from src.models.context import (
@@ -42,6 +42,12 @@ from src.models.context import (
     StructureSlice,
     UserLayer,
     WaterSlice,
+)
+from src.models.species_at import (
+    SpeciesAtFish,
+    SpeciesAtGroup,
+    SpeciesAtPlace,
+    SpeciesAtResponse,
 )
 from src.models.spot import AccessRef, Spot
 from src.models.spot_card import (
@@ -66,6 +72,9 @@ from src.models.trip import OutingFacts
 from src.services import spot_labels, terms
 from src.services.context import translate
 from src.services.new_to_you import MIN_SPECIES_FOR_HOOK, is_caught
+
+if TYPE_CHECKING:
+    from src.services.context.assemblage import Assemblage, Graded
 
 # A record older than this is called out in the rendering. Not a cutoff and not
 # a confidence penalty — the angler weighs it. We only make sure the date is
@@ -1292,4 +1301,125 @@ def render_spot(
             special_here=special.status if special else "not_applicable",
             cache_key=f"{spot.spot_id}@{spot.built_at}",
         ),
+    )
+
+
+# -- what fish can be here -------------------------------------------------------
+#
+# The answer to a tap on water: two groups, "Here" and "Possibly here", and nothing
+# else. Written here and nowhere else, like the card. The groups do not name their
+# evidence; each fish carries the record that put it there, and that is enough.
+
+SPECIES_AT_TITLE = "What fish can be here"
+# Never a promise to catch: the question is which fish live in this water.
+SPECIES_AT_SCOPE = "About which fish live in this water, not how the fishing will go."
+SPECIES_AT_GROUP_TITLES = {"here": "Here", "possibly_here": "Possibly here"}
+SPECIES_AT_WATER_LABELS = {
+    "creek": "Creek",
+    "river": "River",
+    "stream": "Stream",
+    "river_mouth": "River mouth",
+    "great_lake_nearshore": "Lake shore",
+    "inland_lake": "Lake",
+}
+SPECIES_AT_NOT_ON_WATER = "No mapped water at this spot. Tap on a river, a creek or a shore."
+SPECIES_AT_FIRST_NATIONS = (
+    "This water is within First Nations territory, so FishDex does not say which fish are here."
+)
+SPECIES_AT_NO_FISH = (
+    "No fish records on this water yet, so this is a place to find out. "
+    "That says nothing about whether fish are there; it may only mean few people have looked."
+)
+SPECIES_AT_NO_STOCKING = (
+    "Stocked fish are not included yet, so trout and salmon planted here may be missing."
+)
+SPECIES_AT_PLACED_BY_MOUTH = (
+    "Placed by the nearest river mouth; no lake outline is on file for this water."
+)
+
+
+def render_species_at(
+    a: "Assemblage",
+    here: "list[tuple[Graded, str | None]]",
+    possibly: "list[tuple[Graded, str | None]]",
+    *,
+    lat: float,
+    lng: float,
+    stocking_loaded: bool,
+    coverage_notice: str | None = None,
+) -> SpeciesAtResponse:
+    """The answer for one tapped point, every string written.
+
+    `here` and `possibly` arrive already ordered for this angler, each fish with the
+    reason it was moved up (or None). Nothing here adds, drops or regroups a fish.
+    """
+    water = a.water
+    place = SpeciesAtPlace(
+        lat=lat,
+        lng=lng,
+        water_class=water.water_class,
+        label=SPECIES_AT_WATER_LABELS.get(water.water_class or ""),
+        water_name=water.name if water.water_class and water.basis != "mouth_anchor" else None,
+        note=SPECIES_AT_PLACED_BY_MOUTH if water.basis == "mouth_anchor" else None,
+    )
+    groups = [
+        SpeciesAtGroup(
+            key="here",
+            title=SPECIES_AT_GROUP_TITLES["here"],
+            species=[_species_at_fish(g, why) for g, why in here],
+        ),
+        SpeciesAtGroup(
+            key="possibly_here",
+            title=SPECIES_AT_GROUP_TITLES["possibly_here"],
+            species=[_species_at_fish(g, why) for g, why in possibly],
+        ),
+    ]
+    empty_key = empty_text = None
+    if a.first_nations:
+        empty_key, empty_text = "first_nations_water", SPECIES_AT_FIRST_NATIONS
+    elif water.water_class is None:
+        empty_key, empty_text = "not_on_water", SPECIES_AT_NOT_ON_WATER
+    elif a.status_missing:
+        empty_key, empty_text = "status_unavailable", STATUS_MISSING_MESSAGE
+    notes: list[str] = []
+    if empty_key is None:
+        if not here and not possibly:
+            empty_text = SPECIES_AT_NO_FISH
+        notes = [
+            n
+            for n, flag in (
+                (CARE_MESSAGE, a.protected),
+                (PROTECTED_NOTE, a.protected),
+                (STATUS_MISSING_NOTE, a.no_status),
+                (IMPRECISE_NOTE, a.imprecise),
+                (SPECIES_AT_NO_STOCKING, not stocking_loaded),
+            )
+            if flag
+        ]
+    return SpeciesAtResponse(
+        place=place,
+        title=SPECIES_AT_TITLE,
+        scope_line=SPECIES_AT_SCOPE,
+        groups=groups,
+        empty_key=empty_key,
+        empty_text=empty_text,
+        notes=notes,
+        coverage_notice=coverage_notice,
+        personalised=any(why for _, why in (*here, *possibly)),
+    )
+
+
+def _species_at_fish(g: "Graded", highlight: str | None) -> SpeciesAtFish:
+    common = g.common or g.scientific
+    if common == common.lower():
+        common = common.title()
+    return SpeciesAtFish(
+        name=common,
+        scientific_name=g.scientific if g.scientific.lower() != common.lower() else None,
+        cite=g.cite(),
+        evidence="survey" if g.best.survey else "sighting",
+        date=g.best.date,
+        observer=g.best.observer,
+        observer_url=g.best.observer_url,
+        highlight=highlight,
     )

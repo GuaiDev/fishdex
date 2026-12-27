@@ -1820,8 +1820,11 @@ def get_map_spot_labels(user: UserContext = Depends(get_demo_context)):
     """Every user-facing word the spots map shows: chips, one-liners, layer names, and the
     labelled general-reasoning paragraph per kind. The web app reads this; it hardcodes none."""
     from src.services.spot_labels import labels_payload
+    from src.settings import species_at_enabled
 
-    return labels_payload()
+    # `features` is how the web app learns a beta feature is switched on, so it never
+    # asks a route that would answer 404.
+    return {**labels_payload(), "features": {"species_at": species_at_enabled()}}
 
 
 @app.get("/attributions")
@@ -2018,6 +2021,33 @@ def get_map_spot(spot_id: str, response: Response, user: UserContext = Depends(g
     # confirmed a minute ago must show: no caching at all, shared or private.
     response.headers["Cache-Control"] = "private, no-store"
     return detail
+
+
+@app.get("/map/species-at")
+def get_map_species_at(
+    response: Response,
+    lat: float = Query(..., ge=-90, le=90),
+    lng: float = Query(..., ge=-180, le=180),
+    user: UserContext = Depends(get_demo_context),
+):
+    """What fish can be here: which fish are on record on the water at this point, in two
+    groups, "Here" and "Possibly here". A fish is listed only because a precise, dated
+    record of it sits on the same connected water; none is listed from range or habitat
+    alone, and no percentage or catch promise is given. Every string is already written.
+    For a signed-in caller the fish within each group are ordered and marked by what the
+    angler would find most interesting (their own catches and profile); the groups are the
+    same for everyone. A point with no mapped water, inside First Nations territory, or in
+    a jurisdiction with no species status file answers with `empty_key` and no fish.
+    Beta: 404 unless the server sets FISHDEX_SPECIES_AT."""
+    from src.services.species_at import build_species_at
+    from src.settings import species_at_enabled
+    from src.storage.database import get_db
+
+    if not species_at_enabled():
+        raise HTTPException(status_code=404, detail="Not found")
+    # Depends on who is asking and on a catch confirmed a minute ago: never cached.
+    response.headers["Cache-Control"] = "private, no-store"
+    return build_species_at(get_db(), lat, lng, user.user_id)
 
 
 @app.get("/map/water-bodies")
