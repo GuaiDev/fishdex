@@ -81,11 +81,6 @@ AnchorIssueKind = Literal[
 
 OsmCoverageStatus = Literal["fetched", "not_fetched", "empty_unconfirmed"]
 
-# Written to `StretchOsmCoverage.detail` when a stretch's corridor came back empty on two
-# asks. The listed-stretch gate reads it to tell a verified "nothing there" from a
-# `fetched` row that carries no anchors and no proof.
-CONFIRMED_EMPTY_DETAIL = "confirmed empty: two Overpass answers agreed"
-
 
 class StretchOsmCoverage(BaseModel):
     """Whether OpenStreetMap was ever fetched for a stretch.

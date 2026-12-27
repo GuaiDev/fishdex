@@ -1037,13 +1037,11 @@ def _status(db, sid):
 
 
 def test_an_empty_corridor_is_recorded_as_a_confirmed_none_found(db, stretches):
-    from src.models.stretch_anchor import CONFIRMED_EMPTY_DETAIL
-
     report = build(db, stretches, nothing)
     assert report.osm_confirmed_empty == ["test-lower", "test-maple", "test-upper"]
     assert report.osm_empty_unconfirmed == []
     cov = _status(db, "test-lower")
-    assert cov.status == "fetched" and cov.detail == CONFIRMED_EMPTY_DETAIL
+    assert cov.status == "fetched"
 
 
 def test_a_corridor_with_features_carries_no_empty_mark(db, stretches):

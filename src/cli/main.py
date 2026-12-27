@@ -1957,7 +1957,7 @@ def build_stretches_cmd(
         console.print(
             "[bold yellow]Lake outlines were not available: river lines were not clipped and "
             "mouths were not checked against a lake. Run again once the OHN waterbody layer "
-            "answers; coverage-check fails on this.[/bold yellow]"
+            "answers.[/bold yellow]"
         )
     for stretch_id, metres in sorted(report.clipped_m.items()):
         console.print(f"[dim]{stretch_id}: {metres / 1000:.2f} km of line cut at the lake[/dim]")

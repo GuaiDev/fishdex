@@ -41,7 +41,6 @@ from sqlite_utils.db import Database
 from src.models.hydrology import StreamSegment
 from src.models.stretch import FishingStretch
 from src.models.stretch_anchor import (
-    CONFIRMED_EMPTY_DETAIL,
     AnchorBuildIssue,
     AnchorBuildReport,
     StretchAnchor,
@@ -251,15 +250,13 @@ def build_anchors(
         else:
             consecutive_failures = 0
             # An empty corridor reaching here was asked twice and agreed (the fetch raises
-            # otherwise), so it is a verified "none found", and says so in the row.
-            verified_empty = not corridor
-            if verified_empty:
+            # otherwise), so it is a verified "none found".
+            if not corridor:
                 report.osm_confirmed_empty.append(stretch.stretch_id)
             coverage.append(
                 StretchOsmCoverage(
                     stretch_id=stretch.stretch_id,
                     status="fetched",
-                    detail=CONFIRMED_EMPTY_DETAIL if verified_empty else "",
                     checked_at=built_at,
                 )
             )
