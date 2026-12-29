@@ -78,8 +78,10 @@ def _cli(
     # would hit a missing table. Bring it current once, here; when it already is,
     # this is a read. `migrate` does its own, loudly, and `--help` touches nothing.
     # `import-shared` requires an initialized target and must never migrate users.
+    # `export-users` reads the existing schema without modifying its source.
     if (
-        ctx.invoked_subcommand not in (None, "migrate", "import-shared", "beta-status")
+        ctx.invoked_subcommand
+        not in (None, "migrate", "import-shared", "beta-status", "export-users")
         and not ctx.resilient_parsing
     ):
         if "--help" not in sys.argv:
@@ -1521,6 +1523,26 @@ def delete_user(
         f"[green]{verb}[/green] {sum(result['rows'].values())} rows and "
         f"{result['photos']} photo file(s) for {name}."
     )
+
+
+@app.command("export-users")
+def export_users_command(
+    out: Path = typer.Option(..., "--out", help="New private SQLite backup file"),
+) -> None:
+    """Back up every personal table for all accounts; exclude shared corpus/map data."""
+    import sqlite3
+
+    from src.storage.backup import export_users
+    from src.storage.database import DB_PATH
+
+    try:
+        counts = export_users(DB_PATH, out)
+    except (OSError, ValueError, sqlite3.Error) as exc:
+        console.print(f"[red]Export failed:[/red] {exc}")
+        raise typer.Exit(1) from exc
+    console.print(f"[green]Exported {len(counts)} personal tables[/green] to {out}")
+    for table, count in counts.items():
+        console.print(f"{table}: {count}")
 
 
 @app.command("export-user")
