@@ -287,6 +287,8 @@ class SpeciesRecord(BaseModel):
 
     species: str
     common_name: str | None = None
+    status_unverified: bool | None = None
+    """Status row has no official source; None means no matching status row."""
     count: int = 1
     most_recent: str | None = None
     provenance: Provenance
@@ -438,6 +440,8 @@ class SpeciesContext(BaseModel):
     species: str
     scientific_name: str | None = None
     found: bool = True
+    status_unverified: bool | None = None
+    """Status row has no official source; None means no matching status row."""
 
     conservation_status: ContextField = Field(default_factory=ContextField)
     habitat_note: ContextField = Field(default_factory=ContextField)

@@ -81,6 +81,7 @@ if TYPE_CHECKING:
 # impossible to miss, because for a species that may no longer be present the
 # date is the only honest signal we have.
 _STALE_YEARS = 10
+_STATUS_UNVERIFIED = "status not yet verified against an official list"
 
 
 def _line(label: str, field: ContextField) -> str | None:
@@ -149,6 +150,8 @@ def render_records(records: RecordsSlice, today_year: int | None = None) -> str:
                 suffix.append("old record, the fish may no longer be there")
         if rec.is_obscured:
             suffix.append("location fuzzed to ~22 km by the observer's geoprivacy")
+        if rec.status_unverified:
+            suffix.append(_STATUS_UNVERIFIED)
         lines.append(f"- {detail}: {', '.join(suffix)} [{rec.provenance.describe()}]")
 
     if records.escalated_to_web:
@@ -367,6 +370,8 @@ def render_species_context(ctx: SpeciesContext) -> str:
                 "unverified. Our stored angling notes are withheld as unsourced; "
                 "tell the angler to confirm the current listing before targeting."
             )
+    if ctx.status_unverified:
+        lines.append(f"- {_STATUS_UNVERIFIED}")
     for label, field in (
         ("conservation status", ctx.conservation_status),
         ("habitat", ctx.habitat_note),
@@ -946,6 +951,8 @@ def _species_line(rec) -> _Species | None:
         common = common.title()
     scientific = rec.species if rec.species.lower() != common.lower() else None
     note = OLDER_RECORD if prov.date and _is_stale(prov.date, None) else None
+    if rec.status_unverified:
+        note = f"{note}; {_STATUS_UNVERIFIED}" if note else _STATUS_UNVERIFIED
     return _Species(
         line=CardSpecies(
             name=common,

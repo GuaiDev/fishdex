@@ -170,24 +170,30 @@ def _hybrid_parts(names: list[str]) -> tuple[str, ...]:
 # ── cleaning a batch of records ───────────────────────────────────────────────
 
 
-def _known_pairs(db: Database) -> tuple[dict[str, str], dict[str, str]]:
-    """(scientific -> common, common -> scientific) from the species file and the mapping."""
+def _known_pairs(db: Database) -> tuple[dict[str, str], dict[str, str], dict[str, bool]]:
+    """Name pairs and source-presence flags from the species file and the mapping."""
     from src.services.species_mapping import COMMON_TO_SCIENTIFIC
 
     sci_to_common: dict[str, str] = {}
     common_to_sci: dict[str, str] = {}
+    status_unverified: dict[str, bool] = {}
     for common, sci in COMMON_TO_SCIENTIFIC.items():
         sci_to_common.setdefault(sci.lower(), common.title())
         common_to_sci.setdefault(common.lower(), sci)
     try:
         if "species_ranges" in db.table_names():
-            for row in db["species_ranges"].rows_where(select="species, scientific_name"):
+            for row in db["species_ranges"].rows_where(
+                select="species, scientific_name, status_source"
+            ):
+                for name in (row["species"], row["scientific_name"]):
+                    if name:
+                        status_unverified[name.lower()] = not bool(row["status_source"])
                 if row["species"] and row["scientific_name"]:
                     sci_to_common[row["scientific_name"].lower()] = row["species"]
                     common_to_sci[row["species"].lower()] = row["scientific_name"]
     except Exception:  # noqa: BLE001 - the species file is an aid here, never a requirement
         logger.warning("species file unavailable for label cleaning", exc_info=True)
-    return sci_to_common, common_to_sci
+    return sci_to_common, common_to_sci, status_unverified
 
 
 def _listed_parent_records(db: Database, rec: SpeciesRecord, parts: tuple[str, ...]):
@@ -216,7 +222,7 @@ def clean_species_records(db: Database, records: list[SpeciesRecord]) -> list[Sp
     A hybrid with a listed parent comes back as a record of that parent (see the
     module docstring). Order is preserved among the survivors.
     """
-    sci_to_common, common_to_sci = _known_pairs(db)
+    sci_to_common, common_to_sci, status_unverified = _known_pairs(db)
     # Names seen together in this very batch teach the pairing too: a GBIF row
     # filed as "Alosa pseudoharengus" and an iNaturalist row "Alewife" at the
     # same place are one fish even if the species file has never heard of it.
@@ -239,7 +245,17 @@ def clean_species_records(db: Database, records: list[SpeciesRecord]) -> list[Sp
         kept.append(_with_both_names(rec, sci_to_common, common_to_sci))
     if dropped:
         logger.debug("label cleaning dropped %d of %d records", dropped, len(records))
-    return kept
+    return [
+        rec.model_copy(
+            update={
+                "status_unverified": status_unverified.get(
+                    (rec.common_name or rec.species).lower(),
+                    status_unverified.get(rec.species.lower()),
+                )
+            }
+        )
+        for rec in kept
+    ]
 
 
 def _with_both_names(

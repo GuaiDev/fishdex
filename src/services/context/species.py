@@ -164,6 +164,7 @@ def describe_species(db: Database, name: str) -> SpeciesContext:
     return SpeciesContext(
         species=sr.species,
         scientific_name=sr.scientific_name,
+        status_unverified=not bool(sr.status_source),
         conservation_status=status_field,
         habitat_note=(
             ContextField.inferred(sr.habitat_notes, meaning=_UNVERIFIED)
