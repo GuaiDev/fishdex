@@ -477,7 +477,7 @@ def render_user_layer(layer: UserLayer) -> str:
 
 
 def render_angler_style(profile: AnglerProfile | None) -> str:
-    """How the coach should lean for this angler, from signals that clear the gate.
+    """How chat and coaching should lean, from signals that clear the same gate.
 
     Only an active signal (the same gate spot fit uses) is rendered; with none
     active the block says the style is not known and must not be assumed. Style

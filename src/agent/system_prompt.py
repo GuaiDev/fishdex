@@ -13,7 +13,7 @@ from src.jurisdictions.base import Jurisdiction
 from src.jurisdictions.registry import get_jurisdiction
 from src.models.profile import Location
 from src.services.context import angler_profile
-from src.services.context.render import render_angler_profile
+from src.services.context.render import render_angler_profile, render_angler_style
 from src.settings import default_jurisdiction
 from src.storage.profile import get_user_home
 
@@ -79,6 +79,7 @@ def _format_angler(inputs: PromptInputs) -> str:
         f"- Home jurisdiction: {inputs.jurisdiction.code}",
     ]
     lines += render_angler_profile(inputs.profile)
+    lines += ["", render_angler_style(inputs.profile)]
     return "\n".join(lines)
 
 
