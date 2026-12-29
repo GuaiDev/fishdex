@@ -13,7 +13,7 @@ or invite code. Set `FISHBOT_PUBLIC_DEMO=0` (e.g. in `fly.toml` env) to close th
 | API (`src/`, `prompts/`, `data/processed`, `data/curation`, `data/registry`) | Fly.io image | `Dockerfile`, `fly.toml`, `deploy/entrypoint.sh` |
 | `fishing.db`, catch photos, live-call cache | Fly volume `/data` (`DATA_DIR`) | `fly.toml` `[mounts]` |
 
-The Vercel build copies `app/` and `design/lavish/` into `dist/` and writes `dist/app/config.js`
+The Vercel build copies `app/` and the Leaflet and font files under `design/lavish/map-assets/vendor/` into `dist/` and writes `dist/app/config.js`
 with the API address (`FISHDEX_API_URL`, default `https://fishdex-api-jason.fly.dev`). The app uses that
 as its default; the connect dialog still overrides it. `?api=` is accepted only for localhost or that same origin (see `app/README.md`).
 
