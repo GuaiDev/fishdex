@@ -2008,6 +2008,12 @@ def build_anchors_cmd(
         fetch = partial(osm.fetch_stream_corridor, cache_only=True)
     db = get_db()
     lakes = resolve_lake_shapes(load_curation(Path(curation)))
+    if lakes is None:
+        console.print(
+            "[bold yellow]Lake outlines were not available: stored segment lines are "
+            "unclipped and lake-mouth anchors from outlines are missing. Run again once the "
+            "OHN waterbody layer answers.[/bold yellow]"
+        )
     _print_anchor_report(build_anchors(db, Path(curation), fetch_corridor=fetch, lakes=lakes))
     # Spots are derived from the anchors just rebuilt.
     if not skip_spots:
