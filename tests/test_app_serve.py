@@ -1,4 +1,4 @@
-"""The app (app/) loads its fonts, Leaflet and the unchanged Lavish screens by relative path
+"""The app (app/) loads its fonts, Leaflet by relative path
 out of design/lavish/, so the static server has to be rooted at the repo root."""
 
 import threading
@@ -32,9 +32,6 @@ def test_app_page_is_served_without_caching(base):
     [
         "design/lavish/map-assets/vendor/leaflet/leaflet.js",
         "design/lavish/map-assets/vendor/fonts/fraunces.css",
-        "design/lavish/fishdex-field-guide.html",
-        "design/lavish/fishdex-anglers.html",
-        "design/lavish/theme-rebuild.html",
     ],
 )
 def test_lavish_assets_the_app_links_to_are_reachable(base, path):

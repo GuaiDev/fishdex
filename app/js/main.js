@@ -16,12 +16,10 @@ import { initFeedback } from './feedback.js';
 const SCREENS = [
   { id: 'map', label: 'Map', icon: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14' },
   { id: 'log', label: 'Log', icon: 'M5 4h14v16H5zM8 9h8M8 13h8M8 17h4' },
-  { id: 'coach', label: 'Coach', icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5' },
   { id: 'trips', label: 'Trips', icon: 'M6 3h12v18H6zM9 7h6M9 11h6M9 15h4' },
   { id: 'dex', label: 'Dex', icon: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM19 19v2H6' },
-  { id: 'anglers', label: 'Anglers', icon: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-7 8-7s8 3 8 7', sample: '../design/lavish/fishdex-anglers.html' },
+  { id: 'coach', label: 'Coach', icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5' },
   { id: 'attributions', label: 'Data sources', hidden: true },
-  { id: 'theme', label: 'Theme', icon: 'M12 3a9 9 0 1 0 0 18c1.7 0 2-1.2 1.3-2.2-.8-1.2-.1-2.8 1.4-2.8H17a4 4 0 0 0 4-4c0-5-4-9-9-9z', sample: '../design/lavish/theme-rebuild.html' },
 ];
 
 SCREENS.push({ id: 'account', label: 'Account', headerOnly: true });
@@ -61,10 +59,6 @@ function route() {
     for (const a of c.children) {
       if (a.dataset.id === s.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     }
-  }
-  if (s.sample && !panes[s.id].firstChild) {
-    panes[s.id].append(h('p', { class: 'sample-note' }, 'This screen is still the sample mockup. It connects to the API later.'),
-      h('iframe', { class: 'screen-frame', title: s.label, src: s.sample }));
   }
   document.title = `FishDex — ${s.label}`;
   window.dispatchEvent(new CustomEvent('fishdex:screen', { detail: s.id }));
