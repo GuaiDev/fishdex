@@ -35,8 +35,6 @@ OFFSHORE_TOLERANCE_M = 500.0
 # A river line is cut where it goes deeper than this into a lake. Generalised OHN lines hug
 # the shore within a few tens of metres, so a shallower cut would eat real river.
 LINE_CLIP_DEPTH_M = 120.0
-# A stretch with more than this much line deeper than LINE_CLIP_DEPTH_M fails the gate.
-LINE_IN_LAKE_TOLERANCE_M = 150.0
 
 
 @dataclass
@@ -108,10 +106,6 @@ class LakeShapes:
         if removed <= 0.0:
             return geometry, 0.0
         return _line_geojson(line), removed
-
-    def line_inside_m(self, geometry: dict, depth_m: float = LINE_CLIP_DEPTH_M) -> float:
-        """Metres of a line deeper than `depth_m` inside a lake: what `clip` would remove."""
-        return self.clip(geometry, depth_m)[1]
 
     def crossing(self, geometry: dict) -> tuple[float, float] | None:
         """(lon, lat) where the line meets a lake outline on its way in, or None.

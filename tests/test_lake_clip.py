@@ -63,12 +63,6 @@ def test_a_line_entirely_out_in_the_lake_is_removed():
     assert removed == pytest.approx(0.02 * M_PER_DEG_LAT, rel=0.02)
 
 
-def test_line_inside_m_is_what_clip_removes():
-    shapes = lake()
-    line = river(43.1, 42.97)
-    assert shapes.line_inside_m(line) == pytest.approx(shapes.clip(line)[1])
-
-
 def test_depth_is_zero_on_land_and_grows_offshore():
     shapes = lake()
     assert shapes.depth_inside_m(LON, 43.01) == 0.0
