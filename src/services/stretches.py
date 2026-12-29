@@ -71,7 +71,8 @@ def resolve_lake_shapes(curation: StretchCuration, outline_resolver=None) -> Lak
 
     Each curated `lake` is looked up by its mouth (the curated `mouth`, else the last
     reach's `to`). A failure is logged and returns None, so the build runs unclipped and
-    says so in its report rather than stopping; the coverage check then fails on it.
+    says so in its report and CLI warning rather than stopping. No coverage gate reads
+    this, so that report and warning are the only signal.
     """
     mouths: dict[str, list[tuple[float, float]]] = {}
     for stretch in curation.stretches:
