@@ -5,6 +5,7 @@ import pytest
 from src.agent.system_prompt import assemble, prompt_inputs
 from src.models.profile import Location
 from src.storage.profile import set_user_home
+from tests.test_angler_profile import trip
 
 TEMPLATE = "# Test template\n\nThis is the persona prompt."
 GUELPH = Location(name="Guelph, ON", lat=43.55, lng=-80.25)
@@ -104,3 +105,73 @@ def test_assemble_parts_keeps_the_template_apart_from_per_user_text(db):
     assert TEMPLATE not in per_user
     assert "Guelph" in per_user
     assert stable + "\n" + per_user == assemble(TEMPLATE, db, 5)
+
+
+def _log_style(db, user_id, style):
+    for i in range(1 if style == "unknown" else 12):
+        lat = 43.0 + i * 0.3 if style == "explorer" else 43.0
+        trip(db, user_id, f"2025-06-{i + 1:02d}", lat, -79.0)
+
+
+@pytest.mark.parametrize(
+    ("style", "expected"),
+    [
+        ("explorer", "try new water"),
+        ("regular", "go back to the same water"),
+        ("unknown", "Style is not known yet"),
+    ],
+)
+def test_chat_prompt_carries_gated_style_without_jurisdiction(db, style, expected):
+    _log_style(db, 1, style)
+    set_user_home(db, 1, KAMLOOPS, "CA-BC")
+
+    out = assemble(TEMPLATE, db, 1)
+
+    style_text = out.split("### Angler style", 1)[1].split("## Active jurisdiction", 1)[0]
+    assert expected in style_text
+    assert "answered directly, with this style left out" in style_text
+    assert "Style never changes the facts shown or any conservation rule" in style_text
+    for banned in ("Ontario", "Canada", "MNRF", "CA-ON", "CA-BC", "Kamloops", "province"):
+        assert banned not in style_text
+    if style == "unknown":
+        assert "scouting" not in style_text and "controlled step" not in style_text
+
+
+def test_chat_style_is_scoped_to_each_user(db):
+    _log_style(db, 1, "explorer")
+    _log_style(db, 2, "regular")
+
+    assert "try new water" in assemble(TEMPLATE, db, 1)
+    assert "go back to the same water" in assemble(TEMPLATE, db, 2)
+    assert "Style is not known yet" in assemble(TEMPLATE, db, 3)
+
+
+@pytest.mark.parametrize("style", ["explorer", "regular", "unknown"])
+def test_chat_style_preserves_listed_species_targeting_refusal(db, monkeypatch, style):
+    from src.agent import tools
+    from src.agent.system_prompt import load_template
+    from src.models.context import ContextField, SpeciesContext
+
+    _log_style(db, 1, style)
+    monkeypatch.setattr(tools, "get_db", lambda: db)
+    monkeypatch.setattr(
+        tools,
+        "describe_species",
+        lambda db, name: SpeciesContext(
+            species=name,
+            habitat_note=ContextField.inferred("cool headwater streams"),
+            sar_alert=True,
+            status_known_listed=True,
+            sar_reason="Listed: Endangered.",
+        ),
+    )
+
+    prompt = assemble(load_template(), db, 1)
+    result = tools.execute_tool("describe_species", {"species": "Redside Dace"}, user_id=1)
+
+    assert "### Angler style" in prompt
+    assert "Before advice about targeting any species: `describe_species`" in prompt
+    assert "Where it says targeting guidance is withheld" in prompt
+    assert "Style never changes the facts shown or any conservation rule" in prompt
+    assert "Do not suggest how to target" in result
+    assert "Listed: Endangered." in result
