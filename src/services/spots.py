@@ -268,6 +268,11 @@ def _the(name: str) -> str:
     return name
 
 
+def _same_name(a: str, b: str) -> bool:
+    """Whether two watercourse names are the same name, ignoring case and 'the'."""
+    return _the(a).casefold() == _the(b).casefold()
+
+
 def _lake_phrase(lake: str) -> str:
     """'Lake Ontario' and 'Georgian Bay' stand alone; 'the Bay of Quinte' does not."""
     return f"the {lake}" if lake.startswith("Bay of") else lake
@@ -436,7 +441,15 @@ def _junction_spot(ctx: _Context, group: list[StretchAnchor]) -> Spot:
     if also_on:
         attrs["also_on_water_ids"] = also_on
 
-    if flows_on:
+    # The smaller channel is the one that joins. Upstream length says which that
+    # is; the stretch's role only decides when it has no channel of its own here
+    # (it starts at this node), so there is nothing to compare.
+    joining_km = float(main.attributes.get("joining_upstream_km", 0.0))
+    stretch_km = float(main.attributes.get("stretch_upstream_km", 0.0))
+    stretch_joins = stretch_km < joining_km if stretch_km > 0 else not flows_on
+    stretch_river = ctx.river(main.stretch_id)
+
+    if not stretch_joins:
         tributary = main.name
         if tributary is None:
             # OHN never named the creek; its own stretch may name it.
@@ -445,9 +458,11 @@ def _junction_spot(ctx: _Context, group: list[StretchAnchor]) -> Spot:
                     tributary = ctx.river(a.stretch_id)
                     attrs["tributary_name_from_water_id"] = a.stretch_id
                     break
-        km = float(main.attributes.get("joining_upstream_km", 0.0))
-        river = _the(ctx.river(main.stretch_id))
-        if tributary:
+        km = joining_km
+        river = _the(stretch_river)
+        if tributary and _same_name(tributary, stretch_river):
+            title = words.TITLES["creek_junction_same_name"].format(river=river)
+        elif tributary:
             title = words.TITLES["creek_junction"].format(tributary=_the(tributary), river=river)
         else:
             title = words.TITLES["creek_junction"].format(
@@ -459,11 +474,14 @@ def _junction_spot(ctx: _Context, group: list[StretchAnchor]) -> Spot:
             attrs["tributary_name"] = tributary
     else:
         # The stretch is the creek and ends in a bigger water.
-        km = float(main.attributes.get("stretch_upstream_km", 0.0))
+        km = stretch_km
         larger = _the(main.name) if main.name else words.UNNAMED_LARGER_RIVER
-        title = words.TITLES["creek_junction_stretch_ends"].format(
-            river=_the(ctx.river(main.stretch_id)), larger=larger
-        )
+        if main.name and _same_name(main.name, stretch_river):
+            title = words.TITLES["creek_junction_same_name"].format(river=larger)
+        else:
+            title = words.TITLES["creek_junction_stretch_ends"].format(
+                river=_the(stretch_river), larger=larger
+            )
         if not main.name:
             ctx.report.fallback("creek_junction_unnamed_larger_river")
         named = True

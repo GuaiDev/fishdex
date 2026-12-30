@@ -241,6 +241,60 @@ def test_a_stretch_that_ends_in_a_bigger_river_reads_from_the_creeks_side():
     assert only(result, "creek_junction")[0].title == "Where the Nith River joins the Grand River"
 
 
+def test_same_name_on_both_sides_reads_as_two_branches_meeting():
+    """Duffins: the East and West branches meet and OHN names both Duffins Creek."""
+    result = run(
+        [confluence("a", 43.85, -79.05, 40.0, name="Duffins Creek", flows_on=True, own_km=45.0)],
+        [stretch(river="Duffins Creek")],
+    )
+    (spot,) = only(result, "creek_junction")
+    assert spot.title == "Where two branches of Duffins Creek meet"
+    assert result.report.title_fallbacks == {}
+
+
+def test_same_name_wins_whichever_way_the_stretch_flows():
+    result = run(
+        [confluence("a", 43.85, -79.05, 40.0, name="Duffins Creek", flows_on=False, own_km=45.0)],
+        [stretch(river="Duffins Creek")],
+    )
+    assert only(result, "creek_junction")[0].title == "Where two branches of Duffins Creek meet"
+
+
+def test_a_stretch_longer_than_the_channel_joining_it_is_the_river_not_the_creek():
+    """Niagara / One Mile: the Niagara stretch ends here but One Mile Creek is the small one."""
+    result = run(
+        [confluence("a", 43.25, -79.07, 8.0, name="One Mile Creek", flows_on=False, own_km=700.0)],
+        [stretch(river="Niagara River")],
+    )
+    (spot,) = only(result, "creek_junction")
+    assert spot.title == "Where One Mile Creek joins the Niagara River"
+
+
+def test_a_creek_joining_a_longer_stretch_that_flows_on_reads_the_same_way():
+    """Welland / Lyons: Lyons Creek joins the Welland, whatever the stretch's role."""
+    for flows_on in (True, False):
+        result = run(
+            [
+                confluence(
+                    "a", 43.0, -79.2, 25.0, name="Lyons Creek", flows_on=flows_on, own_km=300.0
+                )
+            ],
+            [stretch(river="Welland River")],
+        )
+        assert only(result, "creek_junction")[0].title == (
+            "Where Lyons Creek joins the Welland River"
+        )
+
+
+def test_a_stretch_shorter_than_the_channel_joining_it_is_the_one_that_joins():
+    """A flowing-on stretch that is the smaller channel reads from the creek's side."""
+    result = run(
+        [confluence("a", 43.5, -79.6, 900.0, name="Grand River", flows_on=True, own_km=60.0)],
+        [stretch(river="Nith River")],
+    )
+    assert only(result, "creek_junction")[0].title == "Where the Nith River joins the Grand River"
+
+
 @pytest.mark.parametrize(
     ("km", "words"),
     [(12.0, "a small creek"), (60.0, "a creek"), (300.0, "a river")],
