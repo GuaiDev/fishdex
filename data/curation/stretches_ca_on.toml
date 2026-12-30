@@ -13,12 +13,18 @@
 #   split   two entries whose reaches share a boundary point.
 #
 # Lake mouths: a stretch whose river ends in a lake, bay or harbour says so
-# with `lake = "<water>"` (the name given to its lake-mouth anchor), and when
-# the mouth is one the OHN topology cannot find — an inland lake has no Great
-# Lakes shore line for it to recognise — pins it with
-# `mouth = { lat, lon, lake }`, the coordinate taken from the OHN trace's
-# downstream end. A curated mouth is published with provenance "curated", and
-# its name must match the file's `lake`.
+# with `lake = "<water>"` (the name given to its lake-mouth anchor). The build
+# clips the river line where it enters the lake's outline and puts the mouth
+# where the line crosses it, so most stretches need nothing more. Pin one with
+# `mouth = { lat, lon, lake }` only when the build cannot find it — an inland
+# lake has no Great Lakes shore line for the topology to recognise. Do NOT copy
+# the coordinate from the OHN trace's downstream end: at a river mouth the
+# largest channel is the lake's own flow line, so the trace runs on across open
+# water and that end is offshore (it put Sixteen Mile and Bronte 1.7 and 2.3 km
+# out). A curated mouth or reach endpoint more than 500 m inside the lake
+# outline fails its stretch, and the build message names the nearest shore
+# point to use. A curated mouth is published with provenance "curated", and its
+# name must match the file's `lake`.
 #
 # Each reach runs `from` one point `to` another, optionally through `via`
 # points that pin the route where channels connect more than one way. A point
@@ -303,7 +309,7 @@ name = "Sixteen Mile Creek — Milton to Oakville Harbour"
 river = "Sixteen Mile Creek"
 lake = "Lake Ontario"
 region = "Lake Ontario"
-mouth = { lat = 43.43105, lon = -79.64903, lake = "Lake Ontario" }
+notes = "Mouth comes from where the line meets the lake outline. The curated mouth that was here (43.43105, -79.64903) was the OHN trace end, 1.7 km out in the lake."
 [[stretch.reach]]
 from = { lat = 43.50906, lon = -79.86922, label = "Milton" }
 via = [
@@ -317,14 +323,13 @@ name = "Bronte Creek — Lowville to Bronte Harbour"
 river = "Bronte Creek"
 lake = "Lake Ontario"
 region = "Lake Ontario"
-mouth = { lat = 43.37634, lon = -79.6854, lake = "Lake Ontario" }
-notes = "Bronte Creek near Lowville: upstream end placed by following the mainstem 20 km up from the downstream end."
+notes = "Bronte Creek near Lowville: upstream end placed by following the mainstem 20 km up from the downstream end. Mouth comes from where the line meets the lake outline; the curated mouth that was here (43.37634, -79.6854) was the OHN trace end, 2.3 km out in the lake. The downstream point sat about 1.5 km southeast of the harbour, in the lake, and is moved to the harbour mouth: check it against the lake outline on the next build (the build rejects it if it is still more than 500 m inside)."
 [[stretch.reach]]
 from = { lat = 43.42759, lon = -79.84726, label = "Bronte Creek near Lowville" }
 via = [
   { lat = 43.41274, lon = -79.74732, label = "Bronte Creek Provincial Park" },
 ]
-to = { lat = 43.38219, lon = -79.69862, label = "Bronte Harbour" }
+to = { lat = 43.3905, lon = -79.7075, label = "Bronte Harbour" }
 
 [[stretch]]
 id = "humber-woodbridge-humber-bay"

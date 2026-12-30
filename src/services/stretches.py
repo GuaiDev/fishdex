@@ -16,6 +16,7 @@ FeatureCollection for the map.
 
 import logging
 import tomllib
+from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -32,6 +33,7 @@ from src.models.stretch import (
     StretchCuration,
     StretchSegment,
 )
+from src.services.lake_clip import OFFSHORE_TOLERANCE_M, LakeShapes
 from src.services.stretch_clustering import (
     StreamNetwork,
     cluster_candidates,
@@ -64,14 +66,48 @@ def load_network(curation: StretchCuration) -> list[StreamSegment]:
     return fetch_watercourses_bbox(*curation.build_bbox)
 
 
+def resolve_lake_shapes(curation: StretchCuration, outline_resolver=None) -> LakeShapes | None:
+    """The outlines of every lake the curation names, or None when they cannot be had.
+
+    Each curated `lake` is looked up by its mouth (the curated `mouth`, else the last
+    reach's `to`). A failure is logged and returns None, so the build runs unclipped and
+    says so in its report and CLI warning rather than stopping. No coverage gate reads
+    this, so that report and warning are the only signal.
+    """
+    mouths: dict[str, list[tuple[float, float]]] = {}
+    for stretch in curation.stretches:
+        if not stretch.enabled or not stretch.lake:
+            continue
+        end = stretch.mouth or stretch.reaches[-1].to
+        mouths.setdefault(stretch.lake, []).append((end.lat, end.lon))
+    if not mouths:
+        return None
+    if outline_resolver is None:
+        from src.services.lake_outlines import resolve_lake_outlines
+
+        outline_resolver = resolve_lake_outlines
+    try:
+        outlines = outline_resolver(mouths)
+    except Exception:  # noqa: BLE001 - a flaky upstream must not stop the build
+        logger.warning("lake outlines unavailable: river lines are not clipped", exc_info=True)
+        return None
+    shapes = LakeShapes({n: o.geometry for n, o in outlines.items() if o.matched and o.geometry})
+    return shapes or None
+
+
 def build_stretches(
     db: Database,
     curation_path: Path = DEFAULT_CURATION_PATH,
     segments: list[StreamSegment] | None = None,
+    lakes: LakeShapes | None = None,
 ) -> StretchBuildReport:
     """Rebuild the published stretches for the curation file's jurisdiction.
 
-    `segments` is injectable for tests; by default the network is fetched.
+    `segments` is injectable for tests; by default the network is fetched. `lakes`
+    are the lake outlines to keep rivers out of: a river line is cut where it goes
+    deeper than LINE_CLIP_DEPTH_M into one, and a curated mouth or reach endpoint
+    deeper than OFFSHORE_TOLERANCE_M inside one fails its stretch, naming it. Without
+    `lakes` nothing is clipped or checked, and the report says so.
     """
     curation = load_curation(curation_path)
     if segments is None:
@@ -82,6 +118,7 @@ def build_stretches(
         jurisdiction=curation.jurisdiction,
         network_segments=len(network),
         curated_total=len(curation.stretches),
+        lake_clipping=bool(lakes),
     )
     built_at = datetime.now(UTC).isoformat(timespec="seconds")
     claimed: dict[int, str] = {}
@@ -92,10 +129,26 @@ def build_stretches(
         if not stretch.enabled:
             report.disabled.append(stretch.id)
             continue
-        ids = _trace_stretch(network, curation, stretch, claimed, report)
+        ids = _trace_stretch(network, curation, stretch, claimed, report, lakes)
         if ids is None:
             continue
         shape = stretch_shape(network, ids)
+        length_m = network.length_m(ids)
+        if lakes:
+            clipped, removed_m = lakes.clip(shape.geometry)
+            if removed_m > 0:
+                report.clipped_m[stretch.id] = round(removed_m, 1)
+                length_m = max(length_m - removed_m, 0.0)
+            if clipped is None:
+                report.issues.append(
+                    StretchBuildIssue(
+                        stretch_id=stretch.id,
+                        kind="empty_stretch",
+                        detail="every segment lies deeper than the lake clip depth inside a lake",
+                    )
+                )
+                continue
+            shape = _reshaped(shape, clipped)
         published.append(
             FishingStretch(
                 stretch_id=stretch.id,
@@ -103,7 +156,7 @@ def build_stretches(
                 river=stretch.river,
                 region=stretch.region,
                 jurisdiction=curation.jurisdiction,
-                length_km=round(network.length_m(ids) / 1000, 2),
+                length_km=round(length_m / 1000, 2),
                 segment_count=len(ids),
                 geometry=shape.geometry,
                 bbox=shape.bbox,
@@ -151,6 +204,7 @@ def _trace_stretch(
     stretch: CuratedStretch,
     claimed: dict[int, str],
     report: StretchBuildReport,
+    lakes: LakeShapes | None = None,
 ) -> list[int] | None:
     """Ordered segment ids for one curated stretch, or None with issues recorded."""
 
@@ -168,6 +222,12 @@ def _trace_stretch(
         labels = ", ".join(wp.label or f"({wp.lat}, {wp.lon})" for wp in outside)
         issue("outside_build_area", f"{labels} outside build_bbox {curation.build_bbox}")
         return None
+
+    if lakes:
+        in_lake = _points_in_lake(stretch, lakes)
+        if in_lake:
+            issue("point_in_lake", "; ".join(in_lake))
+            return None
 
     ids: list[int] = []
     boundaries: set[int] = set()
@@ -209,6 +269,49 @@ def _trace_stretch(
         issue("empty_stretch", "no segments left after overrides and conflicts")
         return None
     return ids
+
+
+def _points_in_lake(stretch: CuratedStretch, lakes: LakeShapes) -> list[str]:
+    """Curated points more than OFFSHORE_TOLERANCE_M inside a lake, each with a way out.
+
+    Only the mouth and the reach endpoints are checked: a `via` point may sit anywhere
+    that pins the route. The message names the nearest shore point, which is where the
+    coordinate belongs, so the fix is read off the build rather than typed from a map.
+    """
+    points = [("mouth", stretch.mouth)] if stretch.mouth else []
+    for n, reach in enumerate(stretch.reaches, start=1):
+        points.append((f"reach {n} from", reach.from_))
+        points.append((f"reach {n} to", reach.to))
+    out = []
+    for role, wp in points:
+        depth = lakes.depth_inside_m(wp.lon, wp.lat)
+        if depth <= OFFSHORE_TOLERANCE_M:
+            continue
+        shore = lakes.nearest_shore(wp.lon, wp.lat)
+        hint = f"; the nearest shore is lat {shore[1]:.5f}, lon {shore[0]:.5f}" if shore else ""
+        label = f" ({wp.label})" if getattr(wp, "label", None) else ""
+        out.append(
+            f"{role}{label} at ({wp.lat}, {wp.lon}) is {depth:.0f} m inside a lake "
+            f"(limit {OFFSHORE_TOLERANCE_M:.0f} m){hint}"
+        )
+    return out
+
+
+def _reshaped(shape, geometry: dict):
+    """The stretch shape with its geometry, bbox and label point taken from a clipped line."""
+    from shapely.geometry import shape as geo_shape
+
+    line = geo_shape(geometry)
+    min_lon, min_lat, max_lon, max_lat = line.bounds
+    longest = line if line.geom_type == "LineString" else max(line.geoms, key=lambda g: g.length)
+    mid = longest.interpolate(0.5, normalized=True)
+    return replace(
+        shape,
+        geometry=geometry,
+        bbox=(round(min_lon, 5), round(min_lat, 5), round(max_lon, 5), round(max_lat, 5)),
+        centroid_lat=round(mid.y, 5),
+        centroid_lon=round(mid.x, 5),
+    )
 
 
 def _uncovered(

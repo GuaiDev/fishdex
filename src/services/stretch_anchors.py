@@ -48,6 +48,7 @@ from src.models.stretch_anchor import (
     StretchSegmentLine,
 )
 from src.models.water_feature import CorridorFeature
+from src.services.lake_clip import LakeShapes
 from src.services.stretch_clustering import StreamNetwork, _metres, display_name
 from src.services.stretches import DEFAULT_CURATION_PATH, load_curation, load_network
 from src.storage.stretch_anchors import (
@@ -124,6 +125,7 @@ def build_anchors(
     curation_path: Path = DEFAULT_CURATION_PATH,
     segments: list[StreamSegment] | None = None,
     fetch_corridor: CorridorFetcher | None = None,
+    lakes: LakeShapes | None = None,
 ) -> AnchorBuildReport:
     """Rebuild every anchor for the curation file's jurisdiction.
 
@@ -133,7 +135,9 @@ def build_anchors(
     ids come from the features, not from list order.
 
     `segments` and `fetch_corridor` are injectable for tests; by default the
-    network and OSM are fetched (both through their caches). An Overpass
+    network and OSM are fetched (both through their caches). With `lakes`, segment
+    lines are cut where they run into a lake and a stretch with no mouth of its own gets
+    one where its line meets the outline. An Overpass
     failure for one stretch keeps that stretch's previously stored OSM anchors
     and says so in the report — a flaky mirror must not erase a map.
     """
@@ -174,10 +178,16 @@ def build_anchors(
         ids = [i for i in members[stretch.stretch_id] if i in network.segments]
         if not ids:
             continue
-        lines.extend(_segment_lines(network, stretch, ids))
+        lines.extend(_segment_lines(network, stretch, ids, lakes))
         found = _confluences(ctx, stretch, ids, built_at, report)
         found += _lake_mouths(
-            ctx, stretch, ids, built_at, report, curated=curated_by_id.get(stretch.stretch_id)
+            ctx,
+            stretch,
+            ids,
+            built_at,
+            report,
+            curated=curated_by_id.get(stretch.stretch_id),
+            lakes=lakes,
         )
         # A cache miss from an offline run says nothing about whether Overpass is
         # up, so it is neither a failure to count nor a success to reset on.
@@ -195,6 +205,10 @@ def build_anchors(
             except osm.OverpassCacheMiss as exc:
                 corridor, failure = None, f"not cached (Overpass not asked): {exc}"
                 issue_kind, counts_as_failure = "osm_not_cached", False
+            except osm.OverpassUnconfirmedEmpty as exc:
+                # Overpass is answering, so this is not an outage to count toward giving up.
+                corridor, failure = None, f"empty and unconfirmed: {exc}"
+                issue_kind, counts_as_failure = "osm_empty_unconfirmed", False
             except Exception as exc:  # Overpass down: say so, keep what we had
                 corridor, failure = None, f"{type(exc).__name__}: {exc}"
         if corridor is None:
@@ -210,15 +224,24 @@ def build_anchors(
             # fetched; with neither, nothing was ever read for this water.
             earlier = previous_coverage.get(stretch.stretch_id)
             had_osm = bool(kept) or (earlier is not None and earlier.status == "fetched")
+            status = (
+                "fetched"
+                if had_osm
+                else "empty_unconfirmed"
+                if issue_kind == "osm_empty_unconfirmed"
+                else "not_fetched"
+            )
             coverage.append(
                 StretchOsmCoverage(
                     stretch_id=stretch.stretch_id,
-                    status="fetched" if had_osm else "not_fetched",
+                    status=status,
                     detail=failure,
                     checked_at=(earlier.checked_at if had_osm and earlier else built_at),
                 )
             )
-            if not had_osm:
+            if not had_osm and status == "empty_unconfirmed":
+                report.osm_empty_unconfirmed.append(stretch.stretch_id)
+            elif not had_osm:
                 report.osm_not_fetched.append(stretch.stretch_id)
             kept_dams = {a.source_ref for a in kept if a.anchor_type == "dam"}
             found += kept + [
@@ -226,9 +249,15 @@ def build_anchors(
             ]
         else:
             consecutive_failures = 0
+            # An empty corridor reaching here was asked twice and agreed (the fetch raises
+            # otherwise), so it is a verified "none found".
+            if not corridor:
+                report.osm_confirmed_empty.append(stretch.stretch_id)
             coverage.append(
                 StretchOsmCoverage(
-                    stretch_id=stretch.stretch_id, status="fetched", checked_at=built_at
+                    stretch_id=stretch.stretch_id,
+                    status="fetched",
+                    checked_at=built_at,
                 )
             )
             found += _osm_anchors(ctx, stretch, ids, corridor, claimed, built_at, report)
@@ -254,6 +283,20 @@ def build_anchors(
             len(report.osm_not_fetched),
             report.stretches,
             ", ".join(report.osm_not_fetched),
+        )
+    empty = len(report.osm_confirmed_empty) + len(report.osm_empty_unconfirmed)
+    if empty:
+        logger.warning(
+            "Overpass returned nothing for %d of %d stretches (%.0f%%): %d confirmed on a second "
+            "ask (%s), %d unconfirmed (%s). Unconfirmed stretches read 'not checked' on their "
+            "cards, not 'none found'",
+            empty,
+            report.stretches,
+            100 * empty / max(report.stretches, 1),
+            len(report.osm_confirmed_empty),
+            ", ".join(report.osm_confirmed_empty) or "none",
+            len(report.osm_empty_unconfirmed),
+            ", ".join(report.osm_empty_unconfirmed) or "none",
         )
     if report.osm_skipped:
         logger.error(
@@ -441,6 +484,7 @@ def _lake_mouths(
     built_at: str,
     report: AnchorBuildReport,
     curated=None,
+    lakes: LakeShapes | None = None,
 ) -> list[StretchAnchor]:
     """The node where the stretch's water runs out into a Great Lakes shore line.
 
@@ -457,6 +501,11 @@ def _lake_mouths(
     any mouth the topology finds within CURATED_MOUTH_DUPLICATE_M of it is the
     same mouth, not published twice. Topology mouths take their name from the
     shore line, falling back to the file's `lake` key.
+
+    With lake outlines, a stretch that names a `lake` and has neither a curated mouth
+    nor a topology mouth gets one where its line crosses the outline. That is the
+    placement rule for any river, so a mouth never has to be copied from the trace's
+    end, which runs on across the lake.
     """
     network = ctx.network
     member = set(ids)
@@ -536,7 +585,42 @@ def _lake_mouths(
                 built_at=built_at,
             )
         )
+    if lakes and lake_name and not out:
+        out.extend(_outline_mouth(network, stretch, ids, lake_name, lakes, built_at, report))
     return out
+
+
+def _outline_mouth(
+    network: StreamNetwork,
+    stretch: FishingStretch,
+    ids: list[int],
+    lake_name: str,
+    lakes: LakeShapes,
+    built_at: str,
+    report: AnchorBuildReport,
+) -> list[StretchAnchor]:
+    crossing = lakes.crossing(stretch.geometry)
+    if crossing is None:
+        report.drop("lake_mouth_no_outline_crossing")
+        return []
+    lon, lat = crossing
+    hit = _nearest_member({i: network.geoms[i] for i in ids}, lat, lon)
+    return [
+        StretchAnchor(
+            anchor_id=f"{stretch.stretch_id}:lake_mouth:{_coord_key(lon, lat)}",
+            stretch_id=stretch.stretch_id,
+            jurisdiction=stretch.jurisdiction,
+            anchor_type="lake_mouth",
+            name=lake_name,
+            lat=round(lat, 6),
+            lon=round(lon, 6),
+            source="ohn_outline",
+            source_ref=f"outline:{stretch.stretch_id}",
+            ogf_id=None if hit is None else hit[0],
+            snap_distance_m=None if hit is None else hit[1],
+            built_at=built_at,
+        )
+    ]
 
 
 # ── OpenStreetMap anchors ─────────────────────────────────────────────────────
@@ -906,21 +990,30 @@ def _unique(anchors: list[StretchAnchor]) -> list[StretchAnchor]:
 
 
 def _segment_lines(
-    network: StreamNetwork, stretch: FishingStretch, ids: list[int]
+    network: StreamNetwork,
+    stretch: FishingStretch,
+    ids: list[int],
+    lakes: LakeShapes | None = None,
 ) -> list[StretchSegmentLine]:
     out = []
     for i in ids:
         geo = mapping(network.geoms[i])
+        geometry = {
+            "type": "LineString",
+            "coordinates": [[round(x, 5), round(y, 5)] for x, y in geo["coordinates"]],
+        }
+        if lakes:
+            # A segment lying out in the lake is the lake's flow line, not river.
+            geometry, _ = lakes.clip(geometry)
+            if geometry is None:
+                continue
         out.append(
             StretchSegmentLine(
                 ogf_id=i,
                 stretch_id=stretch.stretch_id,
                 jurisdiction=stretch.jurisdiction,
                 name=display_name(network.segments[i].name),
-                geometry={
-                    "type": "LineString",
-                    "coordinates": [[round(x, 5), round(y, 5)] for x, y in geo["coordinates"]],
-                },
+                geometry=geometry,
             )
         )
     return out

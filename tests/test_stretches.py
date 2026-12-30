@@ -394,8 +394,13 @@ def test_shipped_stretches_named_to_a_lake_have_a_curated_mouth():
     ]
     assert len(claimed) >= 6  # the measured gap was 40 stretches; keep a real bar
     for s in claimed:
-        assert s.mouth is not None, f"{s.id} ({s.name!r}) is named 'to a lake' but has no mouth"
-        assert s.mouth.lake or s.lake, f"{s.id}: a lake mouth should name the water it meets"
+        # A pinned mouth, or a `lake` key that makes the build place the mouth where the
+        # line crosses the lake outline.
+        assert s.mouth is not None or s.lake, (
+            f"{s.id} ({s.name!r}) is named 'to a lake' but names no lake and has no mouth"
+        )
+        if s.mouth is not None:
+            assert s.mouth.lake or s.lake, f"{s.id}: a lake mouth should name the water it meets"
 
 
 def test_shipped_curation_file_is_valid_and_covers_the_named_rivers():
@@ -656,3 +661,147 @@ def test_map_stretches_requires_auth(tmp_path, monkeypatch):
 
     monkeypatch.setattr(database, "DB_PATH", tmp_path / "api.db")
     assert TestClient(app).get("/map/stretches").status_code in (401, 403)
+
+
+# ── build: lake outlines ──────────────────────────────────────────────────────
+
+
+def _lake_north_of(shore_lat):
+    """A lake whose north shore runs east-west at `shore_lat`, across the test river."""
+    from src.services.lake_clip import LakeShapes
+
+    south = shore_lat - 0.2
+    ring = [[-80.4, south], [-79.6, south], [-79.6, shore_lat], [-80.4, shore_lat], [-80.4, south]]
+    return LakeShapes({"Lake Test": {"type": "Polygon", "coordinates": [ring]}})
+
+
+def _build_in_lake(db, tmp_path, body, lakes):
+    from src.services.stretches import build_stretches
+
+    path = tmp_path / "stretches.toml"
+    path.write_text(TOML_HEADER + body)
+    return build_stretches(db, path, segments=network_segments(), lakes=lakes)
+
+
+def test_a_river_line_running_into_the_lake_is_cut_at_the_outline(db, tmp_path):
+    from src.storage.stretches import list_stretches
+
+    body = _stretch_toml("test-mouth", "Mouth", (43.095, LON), (43.0325, LON), 'lake = "Lake Test"')
+    uncut = _build_in_lake(db, tmp_path, body, None)
+    uncut_km = list_stretches(db, "CA-ON")[0].length_km
+    assert uncut.lake_clipping is False and uncut.clipped_m == {}
+
+    report = _build_in_lake(db, tmp_path, body, _lake_north_of(43.035))
+    assert report.built == ["test-mouth"] and report.lake_clipping is True
+    (published,) = list_stretches(db, "CA-ON")
+    lats = [c[1] for c in published.geometry["coordinates"]]
+    # Kept 120 m into the lake (0.0011 degrees), not the 280 m the trace ran.
+    assert min(lats) == pytest.approx(43.035 - 0.0011, abs=0.0003)
+    assert report.clipped_m["test-mouth"] == pytest.approx(
+        published_cut_m(uncut_km, published), abs=60
+    )
+    assert published.length_km < uncut_km
+    assert published.bbox[1] == pytest.approx(min(lats), abs=1e-5)
+
+
+def published_cut_m(uncut_km, published):
+    return (uncut_km - published.length_km) * 1000
+
+
+def test_a_curated_endpoint_deep_in_the_lake_fails_its_stretch_and_names_the_shore(db, tmp_path):
+    body = _stretch_toml("test-offshore", "Offshore", *WHOLE, extra='lake = "Lake Test"')
+    report = _build_in_lake(db, tmp_path, body, _lake_north_of(43.035))
+
+    assert report.failed == ["test-offshore"] and report.built == []
+    (issue,) = report.issues
+    assert issue.kind == "point_in_lake"
+    assert "reach 1 to" in issue.detail and "inside a lake" in issue.detail
+    assert "nearest shore is lat 43.035" in issue.detail
+
+
+def test_a_curated_mouth_pin_offshore_fails_its_stretch(db, tmp_path):
+    """The Sixteen Mile / Bronte case: a mouth copied from the trace end, out in the lake."""
+    mouth = 'lake = "Lake Test"\nmouth = { lat = 43.015, lon = -80.0, lake = "Lake Test" }'
+    body = _stretch_toml("test-pin", "Pin", (43.095, LON), (43.04, LON), mouth)
+    report = _build_in_lake(db, tmp_path, body, _lake_north_of(43.035))
+
+    assert report.failed == ["test-pin"]
+    assert report.issues[0].detail.startswith("mouth at (43.015, -80.0)")
+
+
+def test_an_endpoint_just_inside_the_outline_is_within_tolerance(db, tmp_path):
+    body = _stretch_toml("test-edge", "Edge", (43.095, LON), (43.0325, LON), 'lake = "Lake Test"')
+    report = _build_in_lake(db, tmp_path, body, _lake_north_of(43.035))
+    assert report.failed == []  # 280 m inside, under the 500 m limit
+
+
+def test_a_via_point_in_the_lake_is_not_checked(db, tmp_path):
+    """A via only pins the route; it may sit anywhere."""
+    body = f"""
+[[stretch]]
+id = "test-via"
+name = "Via"
+river = "Test River"
+region = "Test"
+lake = "Lake Test"
+[[stretch.reach]]
+from = {{ lat = 43.095, lon = {LON} }}
+via = [{{ lat = 43.0325, lon = {LON} }}]
+to = {{ lat = 43.045, lon = {LON} }}
+"""
+    report = _build_in_lake(db, tmp_path, body, _lake_north_of(43.035))
+    assert not [i for i in report.issues if i.kind == "point_in_lake"]
+
+
+def test_resolve_lake_shapes_looks_up_each_named_lake_by_its_mouth(tmp_path):
+    from src.models.lake_outline import MATCH_NAME, LakeOutline
+    from src.services.stretches import load_curation, resolve_lake_shapes
+
+    path = tmp_path / "c.toml"
+    path.write_text(
+        TOML_HEADER
+        + _stretch_toml("test-a", "A", (43.095, LON), (43.005, LON), 'lake = "Lake Test"')
+        + _stretch_toml("test-b", "B", (43.095, LON), (43.005, LON), "")
+    )
+    asked = {}
+    ring = [[-80.4, 42.8], [-79.6, 42.8], [-79.6, 43.0], [-80.4, 43.0], [-80.4, 42.8]]
+
+    def resolver(mouths):
+        asked.update(mouths)
+        return {
+            "Lake Test": LakeOutline(
+                curated_name="Lake Test",
+                matched=True,
+                match_basis=MATCH_NAME,
+                geometry={"type": "Polygon", "coordinates": [ring]},
+            )
+        }
+
+    shapes = resolve_lake_shapes(load_curation(path), outline_resolver=resolver)
+    assert asked == {"Lake Test": [(43.005, LON)]}  # the stretch with no lake is not asked about
+    assert shapes.depth_inside_m(LON, 42.9) > 1_000
+
+
+def test_resolve_lake_shapes_returns_none_rather_than_stopping_the_build(tmp_path):
+    from src.services.stretches import load_curation, resolve_lake_shapes
+
+    path = tmp_path / "c.toml"
+    path.write_text(
+        TOML_HEADER
+        + _stretch_toml("test-a", "A", (43.095, LON), (43.005, LON), 'lake = "Lake Test"')
+    )
+
+    def down(mouths):
+        raise ConnectionError("OHN is down")
+
+    assert resolve_lake_shapes(load_curation(path), outline_resolver=down) is None
+
+
+def test_the_shipped_curation_has_no_pinned_mouth_copied_from_a_trace_end():
+    """Sixteen Mile and Bronte's pins were 1.7 and 2.3 km out in the lake."""
+    from src.services.stretches import DEFAULT_CURATION_PATH, load_curation
+
+    by_id = {s.id: s for s in load_curation(DEFAULT_CURATION_PATH).stretches}
+    for sid in ("sixteen-mile-milton-oakville", "bronte-lowville-bronte"):
+        assert by_id[sid].mouth is None, f"{sid} should take its mouth from the lake outline"
+        assert by_id[sid].lake == "Lake Ontario"

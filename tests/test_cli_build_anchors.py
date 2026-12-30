@@ -25,6 +25,8 @@ def test_build_anchors_initializes_schema_before_building(tmp_path, monkeypatch,
         calls.append(("spots", curation))
 
     monkeypatch.setattr(anchors, "build_anchors", build_anchors)
+    monkeypatch.setattr("src.services.stretches.load_curation", lambda path: None)
+    monkeypatch.setattr("src.services.stretches.resolve_lake_shapes", lambda curation: None)
     monkeypatch.setattr(cli, "_build_spots", build_spots)
     monkeypatch.setattr(cli, "_print_anchor_report", lambda report: None)
     monkeypatch.setattr(cli, "_print_spot_report", lambda report: None)
@@ -40,3 +42,23 @@ def test_build_anchors_initializes_schema_before_building(tmp_path, monkeypatch,
     if not skip_spots:
         expected.append(("spots", Path(curation)))
     assert calls == expected
+
+
+@pytest.mark.raw_db
+@pytest.mark.parametrize("lakes, warned", [(None, True), ({"lake": object()}, False)])
+def test_build_anchors_warns_when_lake_outlines_are_unavailable(
+    tmp_path, monkeypatch, lakes, warned
+):
+    monkeypatch.setattr(database, "DB_PATH", tmp_path / "fresh.db")
+    monkeypatch.setattr(profile, "PROFILE_PATH", tmp_path / "no_profile.json")
+    monkeypatch.setattr(anchors, "build_anchors", lambda db, curation, **kwargs: None)
+    monkeypatch.setattr("src.services.stretches.load_curation", lambda path: None)
+    monkeypatch.setattr("src.services.stretches.resolve_lake_shapes", lambda curation: lakes)
+    monkeypatch.setattr(cli, "_print_anchor_report", lambda report: None)
+
+    result = CliRunner().invoke(
+        cli.app, ["build-anchors", "--curation", str(tmp_path / "c.toml"), "--skip-spots"]
+    )
+
+    assert result.exit_code == 0, result.output or repr(result.exception)
+    assert ("Lake outlines were not available" in result.output) is warned
