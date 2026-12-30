@@ -261,6 +261,11 @@ the application revision to the backup and verify readiness before resuming
 traffic. Restore photos from a volume snapshot or separate photo backup. Never
 copy a database over an active API's files or discard the original WAL files.
 
+## Running the beta
+
+Day-to-day operator steps (invite, weekly checks, cost cap, revoke, delete user) are in
+[`docs/beta-runbook.md`](../docs/beta-runbook.md).
+
 ## Notes
 
 - The machine is always on (`min_machines_running = 1`) with 2 GB of memory, so there is no
