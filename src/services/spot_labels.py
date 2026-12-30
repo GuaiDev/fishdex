@@ -389,6 +389,7 @@ TITLES = {
     "river_mouth_lake_unknown": "Where {river} flows into the lake",
     "creek_junction": "Where {tributary} joins {river}",
     "creek_junction_stretch_ends": "Where {river} joins {larger}",
+    "creek_junction_same_name": "Where two branches of {river} meet",
     "below_dam": "Below {dam}",
     "below_dam_unnamed": "Below the {dam_kind} on {river}",
     "at_dam": "At {dam}",
