@@ -7,10 +7,13 @@ aquarium and marine fish ("Giant Gourami"), and one fish under two names
 """
 
 import shutil
+from datetime import UTC, datetime
 
 import pytest
 
-from src.models.context import Provenance, ProvenanceKind, SpeciesRecord
+from src.models.context import Provenance, ProvenanceKind, RecordsSlice, SpeciesRecord
+from src.services.context.render import render_records, render_species_context
+from src.services.context.species import describe_species
 from src.services.species_labels import LabelKind, classify, clean_species_records
 from src.services.spot_card import build_spot_card
 from src.storage.species_ranges import upsert_species_ranges
@@ -181,6 +184,43 @@ def test_an_unknown_real_species_passes_through_unchanged(db):
 
 
 # ── through the card ─────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("source", [None, "Official species list"])
+@pytest.mark.parametrize("checked", [None, datetime(2026, 12, 1, tzinfo=UTC)])
+def test_card_and_coach_label_status_rows_without_a_source(db, source, checked):
+    upsert_species_ranges(
+        db,
+        [
+            species_row(
+                "Creek Chub",
+                "Semotilus atromaculatus",
+                status_source=source,
+                status_last_checked_at=checked,
+            )
+        ],
+    )
+    inat(db, "Semotilus atromaculatus", "Creek Chub")
+    card = build_spot_card(db, junction())
+    fish = next(s for s in card.might_find.species if s.name == "Creek Chub")
+    coach = render_species_context(describe_species(db, "Creek Chub"))
+    records = render_records(
+        RecordsSlice(
+            species=clean_species_records(db, [rec("Semotilus atromaculatus", "Creek Chub")])
+        )
+    )
+    label = "status not yet verified against an official list"
+    assert (label in (fish.note or "")) is (source is None)
+    assert (label in coach) is (source is None)
+    assert (label in records) is (source is None)
+
+
+def test_status_label_preserves_the_cards_old_record_note(db):
+    gbif(db, "Semotilus atromaculatus", "Creek Chub", "2001-06-01")
+    card = build_spot_card(db, junction())
+    fish = next(s for s in card.might_find.species if s.name == "Creek Chub")
+    assert "Older record" in fish.note
+    assert "status not yet verified against an official list" in fish.note
 
 
 def test_the_card_names_no_hybrid_group_or_aquarium_fish_and_counts_each_fish_once(db):
