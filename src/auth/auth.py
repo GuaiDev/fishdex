@@ -40,6 +40,7 @@ def redeem_invite_code(
     *,
     questions: QuestionSet,
     answers: dict,
+    presented_order: dict | None = None,
 ) -> dict:
     """
     Redeem an invite code and create a user account, from a complete set of answers.
@@ -54,6 +55,7 @@ def redeem_invite_code(
     """
     try:
         clean = questions.validate_answers(answers)
+        order = questions.validate_presented_order(presented_order)
     except AnswerError as e:
         return {
             "success": False,
@@ -91,7 +93,7 @@ def redeem_invite_code(
     )
 
     try:
-        apply_answers(db, user_id, questions, clean, commit=False)
+        apply_answers(db, user_id, questions, clean, presented_order=order, commit=False)
         # sqlite-utils commits with this update, which is what makes the answers, the home,
         # the declared values and the spent invite code one unit.
         db["invite_codes"].update(

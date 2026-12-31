@@ -112,8 +112,13 @@ export const rateSession = (id, rating) =>
 export const onboardingQuestions = (base) => request('/onboarding/questions', { base, token: '' });
 
 // An account is made from an invite code, a username and an answer to every onboarding question.
-export const signup = (base, code, username, answers) =>
-  request('/auth/signup', { method: 'POST', base, token: '', body: { code, username, answers } });
+export const signup = (base, code, username, answers, presentedOrder) =>
+  request('/auth/signup', { method: 'POST', base, token: '', body: { code, username, answers, presented_order: presentedOrder } });
+
+// Search for a place by name (public, rate-limited): the starting-area question's way in for
+// someone who cannot or will not share a location. `base` is given before there is a connection.
+export const searchPlaces = (text, base) =>
+  request(`/places/search?q=${encodeURIComponent(text)}`, { base, token: '' });
 
 export const attributions = () => request('/attributions');
 
@@ -158,7 +163,8 @@ export const setDeclaredStyle = (key, value) => request(`/profile/declared/${enc
 });
 // The signup questions, answered again from Account. The save takes every answer (Not sure counts).
 export const questionnaire = () => request('/profile/questionnaire');
-export const saveQuestionnaire = (answers) => request('/profile/questionnaire', { method: 'PUT', body: { answers } });
+export const saveQuestionnaire = (answers, presentedOrder) =>
+  request('/profile/questionnaire', { method: 'PUT', body: { answers, presented_order: presentedOrder } });
 export const clearDeclaredStyle = (key) => request(`/profile/declared/${encodeURIComponent(key)}`, { method: 'DELETE' });
 // Collection and owner-only catch images. Tokens stay in headers, never image URLs.
 export const fishdex = () => request('/fishdex');

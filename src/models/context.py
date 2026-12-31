@@ -16,6 +16,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, model_validator
 
 from src.models.angler_profile import AnglerProfile
+from src.models.capabilities import SpotFeasibility
 from src.models.freshness import is_stale, normalise_observed_at
 
 
@@ -513,6 +514,10 @@ class ExploreResult(BaseModel):
     is_confluence: bool = False
     recorded_species_nearby: list[str] = Field(default_factory=list)
     note: str | None = None
+    feasibility: SpotFeasibility | None = None
+    """What the angler's own capability answers say about reaching this reach: distance
+    from their starting area against their travel and time bounds. Present only when the
+    angler answered the questionnaire; unknown is carried as unknown."""
 
 
 class ExploreResponse(BaseModel):
@@ -537,6 +542,11 @@ class ExploreResponse(BaseModel):
     Reported rather than filtered: pressure, structure and remoteness are all
     still real out there — the access term is not, and the reader has to know
     which part of the number they are trusting."""
+
+    excluded_by_capability: int = 0
+    """Candidates left out because they are beyond what this angler said they will travel
+    or have time for. Counted and exemplified rather than dropped silently."""
+    excluded_by_capability_examples: list[str] = Field(default_factory=list)
 
     results_with_unknown_access_coverage: int = 0
     """How many of `results` we cannot classify either way, because the access

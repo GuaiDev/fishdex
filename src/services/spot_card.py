@@ -17,7 +17,7 @@ The shared part of the card is the same for every user and is keyed by
 call is made with no user at all, so the angler's own logged catches, which the
 records slice would otherwise fold in, cannot reach the shared part.
 
-The one per-user piece is "new to you" (`new_to_you.py`): when a user id is
+The per-user pieces are "new to you" and "fits what you can do" (`new_to_you.py`): when a user id is
 given, their confirmed catches are read for this request, subtracted from the
 nameable recorded species, and used to fill the `new_to_you` block and, once they
 have caught enough different species (`new_to_you.MIN_SPECIES_FOR_HOOK`), the hook.
@@ -29,8 +29,9 @@ from sqlite_utils.db import Database
 
 from src.models.spot import Spot
 from src.models.spot_card import SpotCard
-from src.services.context import describe
-from src.services.context.render import new_species_for_user, render_spot
+from src.services.context import capabilities, describe
+from src.services.context.feasibility import assess_spot
+from src.services.context.render import new_species_for_user, render_fit_for_you, render_spot
 from src.services.context.special import special_here
 from src.services.context.species import has_status_data, listing_check
 from src.services.new_to_you import caught_keys, caught_species_count
@@ -79,7 +80,7 @@ def build_spot_card(db: Database, spot: Spot, user_id: int | None = None) -> Spo
     special = (
         None if spot.kind == "quiet_water" or status_missing else special_here(db, spot, protected)
     )
-    return render_spot(
+    card = render_spot(
         spot,
         ctx,
         protected=protected,
@@ -89,6 +90,13 @@ def build_spot_card(db: Database, spot: Spot, user_id: int | None = None) -> Spo
         caught=caught,
         caught_species=caught_species,
     )
+    # The other per-user piece: how this spot sits against what this person said they can
+    # do. Built for this request from their own answers and never part of the shared card.
+    if user_id:
+        cap = capabilities(db, user_id=user_id)
+        if cap.answered:
+            card.fit_for_you = render_fit_for_you(assess_spot(cap, spot))
+    return card
 
 
 def new_species_at_spot(db: Database, spot: Spot, caught: frozenset[str]) -> list:

@@ -372,6 +372,7 @@ Each feature's `properties`: `spot_id`, `kind`, `title`, `subtitle`, `tier`,
 With `new_to_me=true` each feature also has `new_to_you` = `{count, text}` (`text` is the
 ready-made "2 species recorded here you haven't caught yet"), and `meta.new_to_me` is `true`.
 It also has `fit` = `{score, reasons[]}` (see below), and `meta.personalisation` says what the angler's profile had to go on.
+For an angler who answered the capability questions (see [profile-api.md](profile-api.md#what-the-capability-answers-do)) spots outside what they said they can do are left out first, whatever their fit; `meta.capabilities` = `{left_out, examples[]}` says how many and why, and each spot kept has `fits_you` = `{title, excluded, items[], note}` with unknown shown as unknown.
 Quiet-water features add `caveats`, `[{kind, text}]`, already written: `records` always, plus
 `access` unless the access figure was measured. The key is absent on every other kind. They have
 `water_body_id: null` and `water_id: null` on purpose: a quiet reach belongs to no curated river.
@@ -1900,7 +1901,7 @@ name the login and link to its profile; show that credit beside the record.
 and do not repeat the name. Records without an observer login and records from
 other sources have both fields `null` and no observer credit in `cite`.
 
-Also on the card: `new_to_you` (see below; `null` when there is nothing new); `caveats[]`, `[{kind, text}]` limits on what the card means (`records` and `access`; only quiet water has any today, so it is `[]` for the other kinds); and `terms[]`, entries from the term registry (`{term, term_id, text}`,
+Also on the card: `fit_for_you` (`{title, excluded, items: [{kind, verdict, text}], note}`: how this spot sits against what this person said they can do, `null` unless they answered; per person, never shared); `new_to_you` (see below; `null` when there is nothing new); `caveats[]`, `[{kind, text}]` limits on what the card means (`records` and `access`; only quiet water has any today, so it is `[]` for the other kinds); and `terms[]`, entries from the term registry (`{term, term_id, text}`,
 `src/services/terms.py`) for the hard words that appear in this card's own text (for a
 weir, "weir"), to show behind a "What's a weir?" link; and `meta`, counts for a Sources view that are not shown on the card face:
 `species_shown`, `species_withheld_protected` (a number, never names),

@@ -44,6 +44,7 @@ from sqlite_utils.db import Database
 
 from src.models.angler_signals import SpotFit
 from src.models.bathymetry import BathymetryContour
+from src.models.capabilities import SpotFeasibility
 from src.models.hydrology import StreamSegment
 from src.models.ingest_area import IngestArea
 from src.models.jurisdiction import JurisdictionCode
@@ -1245,6 +1246,8 @@ def spots_geojson(
         shown.sort(key=lambda s: (s.tier, _KIND_ORDER[s.kind], s.spot_id))
     new_counts: dict[str, int] = {}
     fits: dict[str, SpotFit] = {}
+    feasibility: dict[str, SpotFeasibility] = {}
+    left_out: list[tuple[Spot, SpotFeasibility]] = []
     personalisation = None
     new_to_me_applied = bool(new_to_me and user_id)
     if new_to_me_applied:
@@ -1252,6 +1255,10 @@ def spots_geojson(
         from src.services.spot_card import new_species_at_spot
         from src.services.spot_fit import fit_spots
 
+        # What this angler said they can do comes first and is not weighed against fit:
+        # a spot beyond their travel or time, or reached only in a way they do not have, is
+        # left out whatever their style says, and what was left out is counted below.
+        shown, left_out = _within_capabilities(db, user_id, shown, feasibility)
         caught_by_jurisdiction: dict[str, frozenset[str]] = {}
         kept = []
         for s in shown:
@@ -1283,12 +1290,18 @@ def spots_geojson(
     if new_to_me_applied:
         meta["new_to_me"] = True
         meta["personalisation"] = personalisation.model_dump()
+        if feasibility:
+            meta["capabilities"] = _capability_meta(left_out)
     return {
         "type": "FeatureCollection",
         "meta": meta,
         "features": [
             spot_feature(
-                s, new_counts.get(s.spot_id), distances.get(s.spot_id), fits.get(s.spot_id)
+                s,
+                new_counts.get(s.spot_id),
+                distances.get(s.spot_id),
+                fits.get(s.spot_id),
+                feasibility.get(s.spot_id),
             )
             for s in shown
         ],
@@ -1300,6 +1313,7 @@ def spot_feature(
     new_to_you_count: int | None = None,
     distance_km: float | None = None,
     fit: SpotFit | None = None,
+    feasibility: SpotFeasibility | None = None,
 ) -> dict:
     properties = {
         "spot_id": s.spot_id,
@@ -1321,6 +1335,12 @@ def spot_feature(
     # Present only for a `new_to_me` request: why this spot suits this angler, in words.
     if fit is not None:
         properties["fit"] = {"score": fit.score, "reasons": fit.reasons}
+    # Present only for a `new_to_me` request by someone who answered the capability
+    # questions: how the spot sits against what they can do, unknown shown as unknown.
+    if feasibility is not None:
+        from src.services.context.render import render_fit_for_you
+
+        properties["fits_you"] = render_fit_for_you(feasibility).model_dump()
     # Present only for a `near` request, where the list is ordered by it.
     if distance_km is not None:
         properties["distance_km"] = round(distance_km, 1)
@@ -1329,6 +1349,54 @@ def spot_feature(
         "id": s.spot_id,
         "geometry": {"type": "Point", "coordinates": [s.lng, s.lat]},
         "properties": properties,
+    }
+
+
+def _within_capabilities(
+    db: Database, user_id: int, spots: list[Spot], feasibility: dict[str, SpotFeasibility]
+) -> tuple[list[Spot], list[tuple[Spot, SpotFeasibility]]]:
+    """Split spots into those this angler can do and those they cannot.
+
+    Only a hard mismatch removes a spot (`SpotFeasibility.excluded`); unknown never
+    does. Every spot checked gets its feasibility recorded for the response, so the
+    unknowns stay visible on it. Nobody who has not answered the capability questions is
+    filtered or annotated: nothing is assumed about them.
+    """
+    from src.services.context import capabilities
+    from src.services.context.feasibility import assess_spot
+
+    cap = capabilities(db, user_id=user_id)
+    if not cap.answered:
+        return spots, []
+    kept: list[Spot] = []
+    left_out: list[tuple[Spot, SpotFeasibility]] = []
+    for s in spots:
+        f = assess_spot(cap, s)
+        feasibility[s.spot_id] = f
+        if f.excluded:
+            left_out.append((s, f))
+        else:
+            kept.append(s)
+    return kept, left_out
+
+
+def _capability_meta(left_out: list[tuple[Spot, SpotFeasibility]]) -> dict:
+    from src.services.context.render import render_fit_for_you
+
+    return {
+        "left_out": len(left_out),
+        "examples": [
+            {
+                "spot_id": s.spot_id,
+                "title": s.title,
+                "reasons": [
+                    i.text
+                    for i in render_fit_for_you(f).items
+                    if i.verdict in ("not_available", "beyond")
+                ],
+            }
+            for s, f in left_out[:3]
+        ],
     }
 
 

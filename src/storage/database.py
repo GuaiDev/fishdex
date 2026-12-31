@@ -2020,6 +2020,14 @@ def migrate_questionnaire_answers(db: Database) -> None:
     ensure_tables(db)
 
 
+def migrate_questionnaire_presented_order(db: Database) -> None:
+    """Add the column that records the left-right order a this-or-that pair was shown in.
+    Idempotent. Existing answers keep NULL: their order was never recorded and is not guessed."""
+    from src.storage.questionnaire import ensure_tables
+
+    ensure_tables(db)
+
+
 # The schema's history, in the order it must run. Numbers are permanent: a step
 # that has run on any database is never edited or renumbered, and a change goes in
 # as a new step at the end. Version 1 is everything the app created before
@@ -2319,6 +2327,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(35, "exposures", migrate_exposures),
     Migration(36, "feedback", migrate_feedback),
     Migration(37, "sessions_reflection", migrate_sessions_reflection),
+    Migration(38, "questionnaire_presented_order", migrate_questionnaire_presented_order),
 )
 
 assert [m.version for m in MIGRATIONS] == list(range(1, len(MIGRATIONS) + 1))

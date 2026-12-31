@@ -134,8 +134,9 @@ function showOnboarding(dlg, err, { apiBase, code, username, questions }) {
     submitLabel: 'Create account',
     exitLabel: 'Back',
     onExit: () => showConnect(),
-    onSubmit: async (answers) => {
-      const r = await api.signup(apiBase, code, username, answers);
+    searchPlaces: (text) => api.searchPlaces(text, apiBase),
+    onSubmit: async (answers, { presented_order }) => {
+      const r = await api.signup(apiBase, code, username, answers, presented_order);
       api.saveConn({ base: apiBase, token: r.token });
       dlg.close();
       location.reload();

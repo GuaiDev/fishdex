@@ -30,23 +30,53 @@ def ensure_tables(db: Database) -> None:
             PRIMARY KEY (user_id, version, key)
         )
     """)
+    _ensure_presented_order(db)
     db.conn.commit()
 
 
+def _ensure_presented_order(db: Database) -> None:
+    """Add the column holding the order a this-or-that pair was shown in. Idempotent.
+
+    NULL means no order was recorded for that answer (a question that is not a pair, an
+    answer carried over from before this existed, or a client that did not say), which is
+    different from a recorded order.
+    """
+    columns = {r[1] for r in db.execute(f"PRAGMA table_info({TABLE})").fetchall()}
+    if "presented_order" not in columns:
+        db.execute(f"ALTER TABLE {TABLE} ADD COLUMN presented_order TEXT")
+
+
 def save_answers(
-    db: Database, user_id: int, version: str, answers: dict[str, Any], *, commit: bool = True
+    db: Database,
+    user_id: int,
+    version: str,
+    answers: dict[str, Any],
+    *,
+    presented_order: dict[str, list[str]] | None = None,
+    commit: bool = True,
 ) -> None:
     """Store one user's answers for an answer version, replacing any earlier ones in it.
 
-    `commit=False` leaves the transaction open so a caller can write the answers, the home
-    and the declared values as one unit and roll all of it back together.
+    `presented_order` is the left-to-right order each pair was shown in, by question id,
+    stored with that pair's answer. `commit=False` leaves the transaction open so a caller
+    can write the answers, the home and the declared values as one unit and roll all of it
+    back together.
     """
     now = datetime.now(UTC).isoformat(timespec="seconds")
+    order = presented_order or {}
     for key, value in answers.items():
         db.execute(
-            f"INSERT OR REPLACE INTO {TABLE} (user_id, version, key, value, answered_at) "
-            "VALUES (?, ?, ?, ?, ?)",
-            [user_id, version, key, json.dumps(value), now],
+            f"INSERT OR REPLACE INTO {TABLE} "
+            "(user_id, version, key, value, answered_at, presented_order) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                user_id,
+                version,
+                key,
+                json.dumps(value),
+                now,
+                json.dumps(order[key]) if key in order else None,
+            ],
         )
     if commit:
         db.conn.commit()
@@ -85,5 +115,22 @@ def get_answers(db: Database, user_id: int, version: str | None = None) -> dict[
             return {}
     rows = db.execute(
         f"SELECT key, value FROM {TABLE} WHERE user_id = ? AND version = ?", [user_id, version]
+    ).fetchall()
+    return {k: json.loads(v) for k, v in rows}
+
+
+def get_presented_order(
+    db: Database, user_id: int, version: str | None = None
+) -> dict[str, list[str]]:
+    """The order each pair was shown in for an answer version (the newest when none is
+    named), by question id. A pair with no recorded order is absent, not guessed."""
+    if version is None:
+        version = latest_version(db, user_id)
+        if version is None:
+            return {}
+    rows = db.execute(
+        f"SELECT key, presented_order FROM {TABLE} "
+        "WHERE user_id = ? AND version = ? AND presented_order IS NOT NULL",
+        [user_id, version],
     ).fetchall()
     return {k: json.loads(v) for k, v in rows}

@@ -167,6 +167,37 @@ class QuestionSet(BaseModel):
             raise AnswerError(problems)
         return clean
 
+    def validate_presented_order(self, raw: object) -> dict[str, list[str]]:
+        """The left-to-right order each this-or-that pair was shown in, or AnswerError.
+
+        `{question id: ["a", "b"] | ["b", "a"]}`, for pairs only, and only the ones the
+        client displayed (a pair left out is simply not recorded). It is kept next to the
+        answer so a lean toward the left card can be audited later; it never changes what
+        an answer means, and the same strictness applies as to answers: a malformed order
+        is refused, not dropped, so it cannot silently stop being recorded.
+        """
+        if raw is None:
+            return {}
+        if not isinstance(raw, dict):
+            raise AnswerError({"presented_order": "must be an object keyed by question id"})
+        pairs = {q.id for q in self.questions if q.kind == "pair"}
+        problems: dict[str, str] = {}
+        clean: dict[str, list[str]] = {}
+        for key, order in raw.items():
+            if key not in pairs:
+                problems[str(key)] = "not a this-or-that question in this questionnaire"
+            elif (
+                not isinstance(order, list)
+                or len(order) != len(PAIR_OPTION_IDS)
+                or set(map(str, order)) != set(PAIR_OPTION_IDS)
+            ):
+                problems[key] = 'must be ["a", "b"] or ["b", "a"]'
+            else:
+                clean[key] = [str(v) for v in order]
+        if problems:
+            raise AnswerError({f"presented_order.{k}": v for k, v in problems.items()})
+        return clean
+
     def usable_answers(self, answers: object) -> dict[str, Any]:
         """The answers that still fit this question set, for showing back to a person.
 

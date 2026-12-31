@@ -32,6 +32,9 @@
   <p>FishDex uses Anthropic's Claude models. To answer a chat, FishDex may send your message, conversation history or summaries, saved fishing context, home area, profile preferences, and relevant records returned by its tools. This can include trip locations and catches. Summaries and learned context can also be sent to keep conversations useful across sessions.</p>
   <p>When you log a trip, its text may be sent for parsing and insights. Uploaded catch images may be sent for species suggestions, without the original GPS tags. Visible details in the image are still visible to the model provider. Avoid including information you do not want processed by that provider.</p>
 
+  <h2>Searching for a place</h2>
+  <p>When you search for a town, lake or river by name (for example when you choose your starting area), the FishDex server sends that text to OpenStreetMap's public Nominatim search, without your account, sign-in or location, and keeps the answer for a while so the same search is not sent again. Your browser never contacts that service itself.</p>
+
   <h2>Getting a copy or deleting your data</h2>
   <p>Contact the operator who invited you to FishDex and ask for a copy of your notebook or deletion of your account data. Use the same contact you used to join the beta.</p>
   <p>The operator can export your profile, trips, catches, saved spots and chat records as a JSON file. Ask separately for copies of your photo files. The operator can also delete your account's personal records and linked uploaded photos from the active server. Contacting the operator starts a request; it does not automatically export or delete anything.</p>

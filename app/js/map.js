@@ -391,6 +391,11 @@ export function initMap(root, { goto }) {
         closeBtn()),
       actions(),
       h('p', { class: 'hook' }, c.hook.text),
+      // Per person: how this spot sits against what they said they can do. Open when it
+      // is a mismatch or a partial one; unknown stays visible as unknown.
+      c.fit_for_you ? block(c.fit_for_you.title, c.fit_for_you.excluded || c.fit_for_you.items.some((i) => i.verdict === 'occasional'), h('div', null,
+        h('ul', { class: 'small' }, c.fit_for_you.items.map((i) => h('li', { class: `fit ${i.verdict}` }, i.text))),
+        h('p', { class: 'muted small' }, c.fit_for_you.note))) : null,
       block(mf.title, mf.default_open, h('div', null,
         mf.species.length ? h('ul', { class: 'species' }, mf.species.map(speciesRow))
           : h('p', { class: 'muted' }, mf.empty_text || 'No species on record here.'),

@@ -223,6 +223,23 @@ class CardMeta(BaseModel):
     cache_key: str  # "{spot_id}@{built_at}"; keys the shared part of the card only
 
 
+class FitItem(BaseModel):
+    kind: Literal["access", "travel", "time"]
+    verdict: str  # the check's own verdict, for styling: fits, unknown, beyond ...
+    text: str
+
+
+class FitForYouBlock(BaseModel):
+    """How this spot sits against what this angler said they can do. Per-user, like
+    `new_to_you`: it is built for one request from their own answers and never shared.
+    Unknown is shown as unknown, never as a pass."""
+
+    title: str
+    excluded: bool  # a hard mismatch: not a place to suggest to this angler
+    items: list[FitItem] = Field(default_factory=list)
+    note: str  # whose answers this is and what it does not check
+
+
 class SpotCard(BaseModel):
     spot_id: str
     hook: CardHook
@@ -230,6 +247,7 @@ class SpotCard(BaseModel):
     why_gather: WhyGatherBlock
     getting_there: GettingThereBlock
     new_to_you: NewToYouBlock | None = None  # only for a logged-in user with something new
+    fit_for_you: FitForYouBlock | None = None  # only for a user who answered the capabilities
     caveats: list[CardCaveat] = Field(default_factory=list)
     terms: list[GlossaryTerm] = Field(default_factory=list)
     meta: CardMeta

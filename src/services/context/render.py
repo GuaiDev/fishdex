@@ -26,6 +26,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple
 
 from src.models.angler_profile import AnglerProfile
+from src.models.capabilities import CapabilityProfile, SpotFeasibility
 from src.models.context import (
     AccessSlice,
     ConditionsSlice,
@@ -58,6 +59,8 @@ from src.models.spot_card import (
     CardMeta,
     CardSpecies,
     CrownLandFlag,
+    FitForYouBlock,
+    FitItem,
     GeneralReasoning,
     GettingThereBlock,
     GlossaryTerm,
@@ -71,6 +74,7 @@ from src.models.spot_card import (
 )
 from src.models.trip import OutingFacts
 from src.services import spot_labels, terms
+from src.services.context import capability_words as capw
 from src.services.context import translate
 from src.services.new_to_you import MIN_SPECIES_FOR_HOOK, is_caught
 
@@ -392,7 +396,15 @@ def render_species_context(ctx: SpeciesContext) -> str:
 def render_explore(response: ExploreResponse) -> str:
     if not response.results:
         reason = response.empty_reason.value if response.empty_reason else "no candidates"
-        return f"### Exploration candidates\nNone ({reason})."
+        text = f"### Exploration candidates\nNone ({reason})."
+        if response.excluded_by_capability:
+            text += (
+                f"\n_{response.excluded_by_capability} candidate(s) were left out because they "
+                f"are beyond the travel or time this angler said they have; none are "
+                f"suggestions for them._"
+            )
+            text += "".join(f"\n  - {ex}" for ex in response.excluded_by_capability_examples)
+        return text
 
     lines = ["### Exploration candidates", f"_{response.scoring_note}_", ""]
     for i, r in enumerate(response.results, 1):
@@ -407,6 +419,10 @@ def render_explore(response: ExploreResponse) -> str:
         bits.append(f"access {r.access.explain()}")
         if r.is_confluence:
             bits.append("confluence")
+        if r.feasibility is not None:
+            bits.append(capw.travel_text(r.feasibility.travel))
+            if r.feasibility.time.verdict not in ("unknown", "unbounded"):
+                bits.append(capw.time_text(r.feasibility.time))
         lines.append(f"{i}. {name} ({r.lat:.4f}, {r.lng:.4f}) — {', '.join(bits)}")
 
     total = len(response.results)
@@ -436,6 +452,14 @@ def render_explore(response: ExploreResponse) -> str:
             f"\n_{response.tied_at_top} candidates share the top score — the "
             f"ordering within that group is arbitrary, not a ranking._"
         )
+    if response.excluded_by_capability:
+        lines.append(
+            f"\n_{response.excluded_by_capability} candidate(s) left out because they are "
+            f"beyond the travel or time this angler said they have. They are not "
+            f"suggestions for this angler._"
+        )
+        for ex in response.excluded_by_capability_examples:
+            lines.append(f"  - {ex}")
     if response.excluded_count:
         lines.append(
             f"\n_{response.excluded_count} candidate(s) excluded by the "
@@ -521,6 +545,36 @@ def render_angler_style(profile: AnglerProfile | None) -> str:
             lines.append(cw.WATER_TYPE.format(water=words.water_plural(top)))
     lines += [cw.DIRECT_QUESTION, cw.QUIET]
     return "\n".join(lines)
+
+
+def render_capabilities(cap: CapabilityProfile | None) -> str:
+    """What the angler said they can do, as limits the model may not exceed.
+
+    Declared by them, so every line says so; a capability they did not state reads "not
+    stated", never a default. The rules sit in the same block, ahead of the style block
+    wherever both appear, because a limit is read before a taste.
+    """
+    lines = [capw.HEADER]
+    if cap is None or not cap.answered:
+        lines.append(capw.NOT_ASKED)
+        return "\n".join(lines)
+    lines += capw.capability_lines(cap)
+    lines += ["", *(f"- {rule}" for rule in capw.RULES)]
+    return "\n".join(lines)
+
+
+def render_fit_for_you(f: SpotFeasibility) -> FitForYouBlock:
+    """One place against one angler's capabilities, in words, for the card and the list."""
+    return FitForYouBlock(
+        title=capw.FIT_TITLE,
+        excluded=f.excluded,
+        items=[
+            FitItem(kind="access", verdict=f.access.verdict, text=capw.access_text(f.access)),
+            FitItem(kind="travel", verdict=f.travel.verdict, text=capw.travel_text(f.travel)),
+            FitItem(kind="time", verdict=f.time.verdict, text=capw.time_text(f.time)),
+        ],
+        note=capw.FIT_NOTE,
+    )
 
 
 def render_angler_profile(profile: AnglerProfile | None) -> list[str]:
