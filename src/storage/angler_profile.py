@@ -93,6 +93,8 @@ def set_declared(
     value: float,
     weight: float,
     is_override: bool = False,
+    *,
+    commit: bool = True,
 ) -> ProfileValue:
     validate_key(key)
     if not math.isfinite(weight) or not 0.0 <= weight <= MAX_DECLARED_WEIGHT:
@@ -109,12 +111,16 @@ def set_declared(
         "updated_at = excluded.updated_at",
         [user_id, key, row.value, row.weight, int(is_override), row.updated_at],
     )
-    db.conn.commit()
+    if commit:
+        db.conn.commit()
     return row
 
 
-def clear_declared(db: Database, user_id: int, key: str) -> bool:
-    """Remove a declared value. Returns whether there was one."""
+def clear_declared(db: Database, user_id: int, key: str, *, commit: bool = True) -> bool:
+    """Remove a declared value. Returns whether there was one.
+
+    `commit=False` (here and on `set_declared`) leaves the transaction open for a caller
+    that writes several things as one unit, such as a questionnaire save."""
     validate_key(key)
     if VALUES not in db.table_names():
         return False
@@ -122,7 +128,8 @@ def clear_declared(db: Database, user_id: int, key: str) -> bool:
         f"DELETE FROM {VALUES} WHERE user_id = ? AND key = ? AND source = 'declared'",
         [user_id, key],
     )
-    db.conn.commit()
+    if commit:
+        db.conn.commit()
     return cur.rowcount > 0
 
 

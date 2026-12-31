@@ -12,8 +12,9 @@ from datetime import datetime, timedelta
 from sqlite_utils import Database
 
 from src.models.questionnaire import AnswerError, QuestionSet
+from src.services.questionnaire import apply_answers
+from src.storage import angler_profile as profile_store
 from src.storage import questionnaire as answer_store
-from src.storage.profile import set_user_home
 
 
 def generate_invite_code(db: Database, created_by: int = 1, note: str = "") -> str:
@@ -45,8 +46,9 @@ def redeem_invite_code(
 
     This is the only function that creates an account. The answers are checked against
     `questions` before anything is written, so a bad submission neither spends the invite
-    code nor leaves a half-made user; they are stored, and the home they name is set,
-    as part of creating the account.
+    code nor leaves a half-made user. They are stored, the home they name is set and the
+    declared style values they seed are written (all in `apply_answers`) as part of
+    creating the account, in one transaction with spending the invite code.
     Returns {"success": True, "token": "...", "user_id": N}
     or {"success": False, "error": "...", "problems": {question_id: why}}.
     """
@@ -89,10 +91,9 @@ def redeem_invite_code(
     )
 
     try:
-        answer_store.save_answers(db, user_id, questions.version, clean)
-        home = questions.home_answer(clean)
-        if home is not None:
-            set_user_home(db, user_id, home, questions.home_jurisdiction(clean))
+        apply_answers(db, user_id, questions, clean, commit=False)
+        # sqlite-utils commits with this update, which is what makes the answers, the home,
+        # the declared values and the spent invite code one unit.
         db["invite_codes"].update(
             invite["id"],
             {
@@ -105,6 +106,7 @@ def redeem_invite_code(
         token = create_session(db, user_id)
     except Exception:
         # No account without its answers: undo the user rather than keep a half-made one.
+        db.conn.rollback()
         _undo_account(db, user_id, invite["id"])
         raise
     return {"success": True, "token": token, "user_id": user_id}
@@ -113,6 +115,8 @@ def redeem_invite_code(
 def _undo_account(db: Database, user_id: int, invite_id: int) -> None:
     with db.conn:
         db.execute(f"DELETE FROM {answer_store.TABLE} WHERE user_id = ?", [user_id])
+        if profile_store.VALUES in db.table_names():
+            db.execute(f"DELETE FROM {profile_store.VALUES} WHERE user_id = ?", [user_id])
         db.execute("DELETE FROM user_sessions WHERE user_id = ?", [user_id])
         db.execute("DELETE FROM users WHERE id = ?", [user_id])
         db.execute(

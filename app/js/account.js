@@ -1,6 +1,7 @@
 // Account settings use the same API boundary and text-only DOM helpers as the map.
 import * as api from './api.js';
 import { h, clear } from './util.js';
+import { renderQuestionnaire, describeAnswer, isAnswered } from './onboard.js';
 
 const DIALS = [
   ['orientation', 'Fishing style', 'Specialist', 'Lifelist'],
@@ -9,9 +10,24 @@ const DIALS = [
   ['signal:explore', 'Explore', 'Familiar water', 'New water'],
 ];
 
+// What saving the answers did to the declared style values, in plain words.
+export function savedMessage(declared) {
+  const label = Object.fromEntries(DIALS.map(([key, name]) => [key, name]));
+  const named = (status) => Object.entries(declared || {}).filter(([, d]) => d.status === status).map(([k]) => label[k] || k);
+  const parts = ['Answers saved.'];
+  const set = named('set');
+  const cleared = named('cleared');
+  const kept = named('kept_override');
+  if (set.length) parts.push(`Starting values updated: ${set.join(', ')}.`);
+  if (cleared.length) parts.push(`Starting values removed because you are not sure: ${cleared.join(', ')}.`);
+  if (kept.length) parts.push(`Your own slider setting is kept for ${kept.join(', ')}. Use “Use logged behaviour” below to let your answer apply.`);
+  return parts.join(' ');
+}
+
 export function initAccount(root, { connect }) {
   root.classList.add('account');
   let generation = 0;
+  let pendingNotice = '';
 
   async function refresh() {
     const current = ++generation;
@@ -32,6 +48,7 @@ export function initAccount(root, { connect }) {
     }
     const identity = h('div', null, h('p', { role: 'status' }, 'Loading account…'));
     const style = h('div', null, h('p', { role: 'status' }, 'Loading fishing style…'));
+    const answers = h('div', null, h('p', { role: 'status' }, 'Loading your answers…'));
     const signout = h('button', { type: 'button', class: 'btn', onclick: async () => {
       signout.disabled = true;
       notice.textContent = 'Signing out…';
@@ -44,7 +61,8 @@ export function initAccount(root, { connect }) {
         if (e.status !== 401) notice.textContent = e.message;
       } finally { signout.disabled = false; }
     } }, 'Sign out');
-    body.append(identity, h('h3', null, 'Your fishing style'), style, signout);
+    body.append(identity, h('h3', null, 'Your answers'), answers, h('h3', null, 'Your fishing style'), style, signout);
+    if (pendingNotice) { notice.textContent = pendingNotice; pendingNotice = ''; }
     // One failed section must not hide the sign-out button or the other section.
     await Promise.all([
       api.me().then((user) => {
@@ -52,6 +70,31 @@ export function initAccount(root, { connect }) {
         clear(identity).append(h('p', null, 'Username: ', h('b', null, user.username)),
           h('p', null, `${user.usage_today} of ${user.daily_limit} usage units used today`));
       }).catch((e) => failed(identity, e)),
+      api.questionnaire().then((data) => {
+        if (current !== generation || api.isDemo()) return;
+        const unanswered = data.questions.filter((q) => !isAnswered(q, data.answers[q.id]));
+        const list = h('ul', { class: 'qsummary' });
+        for (const q of data.questions) {
+          list.append(h('li', null, h('span', { class: 'qs-title' }, q.title),
+            h('span', { class: 'qs-answer' }, describeAnswer(q, data.answers[q.id]) || 'Not answered yet')));
+        }
+        const edit = () => {
+          const flow = renderQuestionnaire(data.questions, {
+            initial: data.answers, submitLabel: 'Save answers', exitLabel: 'Cancel',
+            onExit: () => refresh(),
+            onSubmit: async (a) => {
+              const saved = await api.saveQuestionnaire(a);
+              pendingNotice = savedMessage(saved.declared);
+              await refresh();
+            },
+          });
+          clear(answers).append(flow.el);
+        };
+        clear(answers).append(
+          h('p', { class: 'muted small' }, 'Your answers start your map and the coach off. They fade as your own trips show what you do. Change them any time; “Not sure” is always fine.'),
+          list,
+          h('button', { type: 'button', class: 'btn', onclick: edit }, unanswered.length ? 'Answer the questions' : 'Review or change your answers'));
+      }).catch((e) => failed(answers, e)),
       api.profile().then((profile) => {
         if (current !== generation || api.isDemo()) return;
         clear(style);

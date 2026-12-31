@@ -9,7 +9,7 @@ import { initAttributions } from './attributions.js';
 import { initAccount } from './account.js';
 import { initLog } from './log.js';
 import { initDex } from './dex.js';
-import { renderQuestions } from './onboard.js';
+import { renderQuestionnaire } from './onboard.js';
 import { initTrips } from './trips.js';
 import { initFeedback } from './feedback.js';
 
@@ -126,25 +126,25 @@ function showConnect(message, linkToken) {
   if (!dlg.open) dlg.showModal();
 }
 
-// The first-run questions. Every one must be answered before the account is created;
-// the only other way out is back to the connect dialog, which makes no account.
+// The first-run questions. Every one must be answered ("Not sure" counts) and the person
+// reviews and can change them before the account is created; the only other way out is
+// back to the connect dialog, which makes no account.
 function showOnboarding(dlg, err, { apiBase, code, username, questions }) {
-  const create = h('button', { class: 'btn primary', type: 'button', disabled: true }, 'Create account');
-  const qs = renderQuestions(questions, () => { create.disabled = !qs.complete(); });
-  create.addEventListener('click', async () => {
-    if (!qs.complete()) return;
-    try {
-      const r = await api.signup(apiBase, code, username, qs.answers());
+  const flow = renderQuestionnaire(questions, {
+    submitLabel: 'Create account',
+    exitLabel: 'Back',
+    onExit: () => showConnect(),
+    onSubmit: async (answers) => {
+      const r = await api.signup(apiBase, code, username, answers);
       api.saveConn({ base: apiBase, token: r.token });
       dlg.close();
       location.reload();
-    } catch (e) { err.textContent = e.message; }
+    },
   });
-  clear(dlg).append(h('form', { method: 'dialog', class: 'connect-form', onsubmit: (e) => e.preventDefault() },
+  clear(dlg).append(h('div', { class: 'connect-form onboarding' },
     h('p', { class: 'kicker' }, 'FishDex'), h('h2', null, 'A few questions first'),
-    h('p', { class: 'muted' }, 'Answer all of them to create your account.'),
-    qs.el, privacyNote(apiBase), create,
-    h('button', { class: 'btn', type: 'button', onclick: () => showConnect() }, 'Back'), err));
+    h('p', { class: 'muted' }, 'It takes about a minute. There is no wrong answer, and "Not sure" is always fine.'),
+    flow.el, privacyNote(apiBase), err));
 }
 
 // A token that came in through a link: show whose account it is and save only on confirm.

@@ -1,42 +1,130 @@
 {
-  "version": "stand-in-1",
-  "stand_in": true,
+  "version": "goals-style-1",
   "questions": [
     {
-      "id": "home",
+      "id": "starting_area",
+      "section": "capabilities",
       "kind": "home",
-      "prompt": "Where is home? Your map and the coach start from here."
+      "title": "Where you start",
+      "prompt": "Where do you usually start a fishing trip?",
+      "why": "Your map and the coach start from here. A town or area is enough; it does not have to be your address."
     },
     {
-      "id": "water_type",
-      "kind": "choice",
-      "prompt": "Which water do you reach for first?",
-      "options": [
-        {"value": "streams", "label": "Streams and creeks"},
-        {"value": "ponds", "label": "Ponds and small lakes"},
-        {"value": "rivers", "label": "Big rivers"},
-        {"value": "big_water", "label": "Big lakes and the shoreline"}
-      ]
-    },
-    {
-      "id": "outing_style",
-      "kind": "choice",
-      "prompt": "On a free afternoon, which sounds better?",
-      "options": [
-        {"value": "known_spot", "label": "Go back to a spot I know works"},
-        {"value": "new_water", "label": "Try water I have never fished"}
-      ]
-    },
-    {
-      "id": "species_interest",
+      "id": "water_access",
+      "section": "capabilities",
       "kind": "multi_choice",
-      "prompt": "What are you hoping to meet? Pick every group that interests you.",
+      "title": "How you fish",
+      "prompt": "How can you fish most days? Pick everything that applies.",
+      "why": "So a plan never leans on a boat you do not have.",
       "options": [
-        {"value": "gamefish", "label": "Bass, pike, walleye and other gamefish"},
-        {"value": "trout_salmon", "label": "Trout and salmon"},
-        {"value": "small_native", "label": "Darters, dace, madtoms, shiners and other small natives"},
-        {"value": "rough_fish", "label": "Carp, suckers, redhorse, gar and other big rough fish"}
+        {"value": "shore", "label": "From the shore, the bank or a pier"},
+        {"value": "wading", "label": "Wading, when conditions allow"},
+        {"value": "paddlecraft", "label": "A kayak, canoe or other paddlecraft"},
+        {"value": "boat", "label": "A powered boat"},
+        {"value": "borrowed", "label": "Sometimes a borrowed or rented boat"},
+        {"value": "unknown", "label": "Not sure yet", "unknown": true}
       ]
+    },
+    {
+      "id": "transport",
+      "section": "capabilities",
+      "kind": "choice",
+      "title": "How you get there",
+      "prompt": "How do you usually get to the water?",
+      "why": "So a long drive is never assumed for someone on a bike or a bus.",
+      "options": [
+        {"value": "walk", "label": "On foot"},
+        {"value": "cycle", "label": "By bike"},
+        {"value": "transit", "label": "Public transport"},
+        {"value": "car", "label": "By car or a ride"},
+        {"value": "mixed", "label": "A mix"},
+        {"value": "unknown", "label": "Not sure yet", "unknown": true}
+      ]
+    },
+    {
+      "id": "travel_limit",
+      "section": "capabilities",
+      "kind": "choice",
+      "title": "How far",
+      "prompt": "For a usual trip, how much travel each way feels right?",
+      "why": "So suggestions stay inside what you would actually do.",
+      "options": [
+        {"value": "m15", "label": "Up to 15 minutes"},
+        {"value": "m30", "label": "Up to 30 minutes"},
+        {"value": "m60", "label": "Up to an hour"},
+        {"value": "m120", "label": "Up to two hours"},
+        {"value": "flexible", "label": "As far as it takes"},
+        {"value": "unknown", "label": "Not sure yet", "unknown": true}
+      ]
+    },
+    {
+      "id": "outing_time",
+      "section": "capabilities",
+      "kind": "choice",
+      "title": "How long",
+      "prompt": "How much time do you normally have for an outing, travel included?",
+      "why": "So an outing is not spent mostly getting there.",
+      "options": [
+        {"value": "h1", "label": "An hour or less"},
+        {"value": "h1_3", "label": "One to three hours"},
+        {"value": "h3_6", "label": "Three to six hours"},
+        {"value": "full_day", "label": "A full day"},
+        {"value": "varies", "label": "It varies"},
+        {"value": "unknown", "label": "Not sure yet", "unknown": true}
+      ]
+    },
+    {
+      "id": "depth_or_breadth",
+      "section": "preferences",
+      "kind": "pair",
+      "title": "Fish you want to know",
+      "prompt": "For your next few outings, which would you rather do?",
+      "why": "A starting point only. It fades as your own trips show what you do.",
+      "options": [
+        {"value": "a", "label": "Understand one kind of fish more deeply"},
+        {"value": "b", "label": "Get to know several different kinds of fish"}
+      ],
+      "pair": {"dimension": "orientation", "a_value": 0.0, "b_value": 1.0, "weight": 4.0, "both_value": 0.5, "both_weight": 1.0}
+    },
+    {
+      "id": "familiar_or_new",
+      "section": "preferences",
+      "kind": "pair",
+      "title": "Familiar or new water",
+      "prompt": "For your next few outings, which would you rather do?",
+      "why": "A starting point only. It fades as your own trips show what you do.",
+      "presentation": "photo",
+      "options": [
+        {"value": "a", "label": "Return to a familiar place and notice what changes"},
+        {"value": "b", "label": "Try water I have not fished before"}
+      ],
+      "pair": {"dimension": "signal:explore", "a_value": 0.0, "b_value": 1.0, "weight": 4.0, "both_value": 0.5, "both_weight": 1.0}
+    },
+    {
+      "id": "size_interest",
+      "section": "preferences",
+      "kind": "pair",
+      "title": "Size",
+      "prompt": "For your next few outings, which would you rather do?",
+      "why": "A starting point only. It fades as your own trips show what you do.",
+      "options": [
+        {"value": "a", "label": "Enjoy my catches without working toward a size record"},
+        {"value": "b", "label": "Measure my catches and work toward a personal best"}
+      ],
+      "pair": {"dimension": "size_focus", "a_value": 0.0, "b_value": 1.0, "weight": 4.0}
+    },
+    {
+      "id": "small_fish",
+      "section": "preferences",
+      "kind": "pair",
+      "title": "Small fish",
+      "prompt": "For your next few outings, which would you rather do?",
+      "why": "A starting point only. It fades as your own trips show what you do.",
+      "options": [
+        {"value": "a", "label": "Welcome small, overlooked fish if they turn up"},
+        {"value": "b", "label": "Make a special outing to notice and identify small, overlooked fish"}
+      ],
+      "pair": {"dimension": "micro_focus", "a_value": 0.0, "b_value": 1.0, "weight": 4.0}
     }
   ]
 }

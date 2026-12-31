@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 class El {
-  constructor(tag) { this.tag = tag; this.kids = []; this.attrs = {}; this.on = {}; this.value = ''; this.classList = { add() {} }; }
+  constructor(tag) { this.tag = tag; this.kids = []; this.attrs = {}; this.on = {}; this.value = ''; this.classList = { add() {}, remove() {}, toggle() {} }; }
   setAttribute(k, v) { this.attrs[k] = v; if (k === 'value') this.value = String(v); if (k === 'disabled') this.disabled = true; }
   addEventListener(t, fn) { this.on[t] = fn; }
   append(...k) { this.kids.push(...k); }
@@ -21,7 +21,7 @@ globalThis.window = { addEventListener: (t, f) => events.set(t, f), dispatchEven
 globalThis.CustomEvent = class { constructor(type, options) { this.type = type; Object.assign(this, options); } };
 globalThis.document = { createElement: (t) => new El(t), createTextNode: (s) => ({ nodeType: 3, text: s }) };
 const api = await import('../../app/js/api.js');
-const { initAccount } = await import('../../app/js/account.js');
+const { initAccount, savedMessage } = await import('../../app/js/account.js');
 const base = 'https://fishdex.example';
 const profile = () => ({
   orientation: { value: 0.4, declared: { value: 0.7 } },
@@ -29,13 +29,23 @@ const profile = () => ({
   micro_focus: { value: 0.5, inferred: { value: 0.5, weight: 0 } },
   signals: { explore: { value: 0.8, declared: { value: 0.8 } } },
 });
+const QUESTIONS = [
+  { id: 'starting_area', section: 'capabilities', kind: 'home', title: 'Where you start', prompt: 'Where do you start?', options: [] },
+  { id: 'transport', section: 'capabilities', kind: 'choice', title: 'How you get there', prompt: 'How do you get there?',
+    options: [{ value: 'car', label: 'By car or a ride' }, { value: 'unknown', label: 'Not sure yet', unknown: true }] },
+  { id: 'familiar_or_new', section: 'preferences', kind: 'pair', title: 'Familiar or new water', prompt: 'Which would you rather do?',
+    options: [{ value: 'a', label: 'Return to a familiar place' }, { value: 'b', label: 'Try water I have not fished' }] },
+];
+const questionnaire = (answers) => ({ questions_version: 'q1', version: answers ? 'q1' : null, questions: QUESTIONS, answers: answers ?? {}, unanswered: [] });
+const ANSWERS = { starting_area: { name: 'Oakville', lat: 43.45, lng: -79.68, jurisdiction: 'CA-ON' }, transport: 'car', familiar_or_new: 'a' };
 function setup(handler) {
   api.saveConn({ base, token: 'secret' });
   const calls = [], connections = [];
   globalThis.fetch = async (url, options) => {
     calls.push({ path: url.slice(base.length), ...options });
     const result = handler?.(calls.at(-1));
-    const data = result?.data ?? (url.endsWith('/auth/me') ? { username: '<b>Ann</b>', usage_today: 3, daily_limit: 50 } : profile());
+    const data = result?.data ?? (url.endsWith('/auth/me') ? { username: '<b>Ann</b>', usage_today: 3, daily_limit: 50 }
+      : url.endsWith('/profile/questionnaire') ? questionnaire(ANSWERS) : profile());
     return { ok: !result?.status, status: result?.status ?? 200, json: async () => data };
   };
   const root = new El('section');
@@ -102,7 +112,8 @@ test('revoked token is forgotten before requesting connect; explicit sign-in att
 test('failed account/profile loads offer retry and preserve sign out; failed logout preserves token', async () => {
   const { root, account, connections } = setup(() => ({ status: 503, data: { detail: 'Unavailable' } }));
   await account.refresh();
-  assert.equal(root.all((e) => e.tag === 'button' && e.textContent === 'Try again').length, 2);
+  // identity, answers and style each fail on their own and each offers a retry
+  assert.equal(root.all((e) => e.tag === 'button' && e.textContent === 'Try again').length, 3);
   await button(root, 'Sign out').fire('click');
   assert.equal(api.getConn().token, 'secret');
   assert.equal(connections.length, 0);
@@ -128,4 +139,64 @@ test('profile with no saved preferences shows empty states and failed saves can 
   await save.fire('click');
   assert.equal(save.disabled, false);
   assert.match(root.textContent, /Try later/);
+});
+
+test('Your answers shows each stored answer in words and offers a review', async () => {
+  const { root, account } = setup();
+  await account.refresh();
+  const text = root.textContent;
+  assert.match(text, /Your answers/);
+  assert.match(text, /Where you startOakville/);
+  assert.match(text, /How you get thereBy car or a ride/);
+  assert.match(text, /Familiar or new waterReturn to a familiar place/);
+  assert.ok(button(root, 'Review or change your answers'));
+});
+
+test('an account that never answered is asked the questions, not shown blanks as answers', async () => {
+  const { root, account } = setup((c) => (c.path === '/profile/questionnaire' ? { data: questionnaire(null) } : undefined));
+  await account.refresh();
+  assert.match(root.textContent, /Not answered yet/);
+  assert.ok(button(root, 'Answer the questions'));
+});
+
+test('changing an answer saves the whole set with PUT, reports what moved, and re-fetches', async () => {
+  const saved = { version: 'q1.r2', home: { name: 'Oakville', jurisdiction: 'CA-ON' }, declared: {
+    'signal:explore': { status: 'set', value: 1, weight: 4 },
+    orientation: { status: 'kept_override', value: 0.7, weight: 3 },
+    size_focus: { status: 'cleared', value: null, weight: null } } };
+  const { root, account, calls } = setup((c) => (c.method === 'PUT' && c.path === '/profile/questionnaire' ? { data: saved } : undefined));
+  await account.refresh();
+  await button(root, 'Review or change your answers').fire('click');
+  // all answered: it opens on the editable summary, one Change button per question
+  assert.match(root.textContent, /Here is where we will start/);
+  const change = root.all((e) => e.tag === 'button' && /^Change: /.test(e.attrs['aria-label'] || ''));
+  assert.equal(change.length, 3);
+  await change[2].fire('click');
+  const radios = root.all((e) => e.tag === 'input' && e.attrs.type === 'radio');
+  const toNew = radios.find((r) => r.attrs.value === 'b');
+  toNew.checked = true; toNew.fire('change');
+  await button(root, 'Review').fire('click');
+  await button(root, 'Save answers').fire('click');
+  const put = calls.find((c) => c.method === 'PUT' && c.path === '/profile/questionnaire');
+  assert.deepEqual(JSON.parse(put.body).answers, { ...ANSWERS, familiar_or_new: 'b' });
+  assert.ok(calls.filter((c) => c.path === '/profile/questionnaire' && c.method !== 'PUT').length >= 2);
+  assert.match(root.textContent, /Answers saved\. Starting values updated: Explore\./);
+  assert.match(root.textContent, /Starting values removed because you are not sure: Recording catch sizes\./);
+  assert.match(root.textContent, /Your own slider setting is kept for Fishing style/);
+});
+
+test('a failed save keeps the answers on screen with the reason and can be retried', async () => {
+  const { root, account } = setup((c) => (c.method === 'PUT' && c.path === '/profile/questionnaire'
+    ? { status: 422, data: { detail: { message: 'Every question must be answered.' } } } : undefined));
+  await account.refresh();
+  await button(root, 'Review or change your answers').fire('click');
+  const save = button(root, 'Save answers');
+  await save.fire('click');
+  assert.match(root.textContent, /Here is where we will start/);
+  assert.equal(save.disabled, false);
+});
+
+test('savedMessage says only what changed', () => {
+  assert.equal(savedMessage({ orientation: { status: 'unchanged' }, micro_focus: { status: 'none' } }), 'Answers saved.');
+  assert.match(savedMessage({ 'signal:explore': { status: 'set' } }), /Starting values updated: Explore\./);
 });

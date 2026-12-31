@@ -96,9 +96,36 @@ term or kind gets `400`.
 `1` familiar). The other signals cannot be declared (`400`). Any other key, including any skill or expertise field, gets `400`. So does a
 non-finite weight or one above `MAX_DECLARED_WEIGHT` (`src/storage/angler_profile.py`).
 
-- A future questionnaire writes `override: false` starting values that fade.
+- The signup questionnaire writes `override: false` starting values that fade (see
+  `GET`/`PUT /profile/questionnaire` below; the pair answers seed `orientation`,
+  `signal:explore`, `size_focus` and `micro_focus`).
 - A settings override writes `override: true`. It holds exactly and applies on the next read.
   `DELETE` hands the value back to behaviour (`404` if there was nothing to clear).
+
+### `GET /profile/questionnaire` and `PUT /profile/questionnaire`
+
+The signup questions (`GET /onboarding/questions`, public) are answered again from settings.
+`GET` returns `{questions_version, version, questions, answers, unanswered}`: `answers` holds
+only the answers that still fit the current questions and `unanswered` names the rest (every
+question, for an account that predates the questionnaire).
+
+`PUT {"answers": {<question id>: <answer>, ...}}` takes **all** of them, validated exactly like
+signup (`422` with `detail.problems` naming each bad question; nothing is saved). "Not sure" is a
+valid answer to every question. It stores the set as a new answer version (`<version>.r<n>`; the
+earlier ones are kept), replaces the home, and updates the declared values in one transaction.
+The result is `{version, home, declared: {<key>: {status, value, weight}}}` where `status` is:
+
+- `set`: written as a fading starting value (`override: false`);
+- `unchanged`: same value and weight as before, not rewritten, so the fade is not restarted;
+- `cleared`: the answer is now Not sure (or Both on a pair where Both seeds nothing), so the
+  seed an earlier answer wrote was removed;
+- `kept_override`: the person set this value from the Account sliders, which an answer never
+  overwrites; clear it with `DELETE /profile/declared/{key}` to let the answer apply;
+- `none`: nothing to write and nothing was there.
+
+A clear A or B on a pair is worth weight 4 and the questionnaire may put at most 6 on one
+dimension (`DIMENSION_WEIGHT_CAP`); Both on orientation or explore is the midpoint at weight 1;
+Both on size or small-fish interest seeds nothing. These are starting constants, not measured.
 
 ## Weather-behaviour notes (`barometric_pressure`)
 
