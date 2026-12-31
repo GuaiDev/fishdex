@@ -9,7 +9,7 @@ example, and a lint test scans every string the card can say.
 import json
 import re
 import shutil
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -393,11 +393,15 @@ def test_species_carry_source_and_date_and_the_not_a_guarantee_line(db):
     assert fish.evidence == "sighting"
 
 
+def _years_ago(n):
+    return (date.today() - timedelta(days=round(365 * n))).isoformat()
+
+
 def test_surveys_rank_above_photos_even_when_older_and_the_top_five_are_kept(db):
-    inat(db, "Species a", "Photo Newest", when="2025-08-01")
-    inat(db, "Species b", "Photo Newer", when="2025-07-01")
-    inat(db, "Species c", "Photo Old", when="2020-01-01")
-    inat(db, "Species d", "Photo Older", when="2019-01-01")
+    inat(db, "Species a", "Photo Newest", when=_years_ago(1.0))
+    inat(db, "Species b", "Photo Newer", when=_years_ago(1.1))
+    inat(db, "Species c", "Photo Old", when=_years_ago(3))
+    inat(db, "Species d", "Photo Older", when=_years_ago(4))
     gbif(
         db,
         "Species e",
@@ -406,8 +410,8 @@ def test_surveys_rank_above_photos_even_when_older_and_the_top_five_are_kept(db)
         event_id="evt-1",
         sampling_protocol="electrofishing",
     )
-    inat(db, "Species f", "Photo Oldest", when="2018-01-01")
-    inat(db, "Species g", "Photo Ancient", when="2017-01-01")
+    inat(db, "Species f", "Photo Oldest", when=_years_ago(5))
+    inat(db, "Species g", "Photo Ancient", when=_years_ago(6))
 
     block = build_spot_card(db, junction()).might_find
 
