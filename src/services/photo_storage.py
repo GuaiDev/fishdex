@@ -38,12 +38,12 @@ _CONTENT_TYPE_TO_EXT = {
 }
 
 
-def save_photo(upload: UploadFile, *, public_base: str = "/photos") -> dict:
-    """Validate, resize, and persist an uploaded photo. Returns {"path": str, "url": str}.
+def read_upload(upload: UploadFile) -> bytes:
+    """Validate an upload's type and size and return its original bytes.
 
-    Always re-encodes to JPEG at MAX_DIMENSION/JPEG_QUALITY regardless of the
-    source format (including HEIC), so every stored file is .jpg on disk.
-    Raises HTTPException(400) for anything that isn't a real, reasonably-sized image.
+    The bytes are the untouched upload, EXIF included: anything that wants the
+    capture time or GPS (see photo_metadata) must read them from here, because
+    store_photo_bytes re-encodes and drops them. Raises HTTPException(400).
     """
     ext = _CONTENT_TYPE_TO_EXT.get((upload.content_type or "").lower())
     if not ext:
@@ -57,7 +57,17 @@ def save_photo(upload: UploadFile, *, public_base: str = "/photos") -> dict:
         raise HTTPException(status_code=400, detail="Photo exceeds 10MB limit.")
     if not data:
         raise HTTPException(status_code=400, detail="Empty photo upload.")
+    return data
 
+
+def store_photo_bytes(data: bytes, *, public_base: str = "/photos") -> dict:
+    """Verify, resize and persist original photo bytes. Returns {"path": str, "url": str}.
+
+    Always re-encodes to JPEG at MAX_DIMENSION/JPEG_QUALITY regardless of the
+    source format (including HEIC), so every stored file is .jpg on disk and
+    carries no EXIF. Raises HTTPException(400) for anything that isn't a real,
+    reasonably-sized image.
+    """
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
@@ -81,3 +91,11 @@ def save_photo(upload: UploadFile, *, public_base: str = "/photos") -> dict:
     image.save(dest, format="JPEG", quality=JPEG_QUALITY, optimize=True)
 
     return {"path": str(dest), "url": f"{public_base}/{filename}"}
+
+
+def save_photo(upload: UploadFile, *, public_base: str = "/photos") -> dict:
+    """Validate, resize, and persist an uploaded photo. Returns {"path": str, "url": str}.
+
+    Raises HTTPException(400) for anything that isn't a real, reasonably-sized image.
+    """
+    return store_photo_bytes(read_upload(upload), public_base=public_base)
