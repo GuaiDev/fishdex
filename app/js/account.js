@@ -81,9 +81,10 @@ export function initAccount(root, { connect }) {
         const edit = () => {
           const flow = renderQuestionnaire(data.questions, {
             initial: data.answers, submitLabel: 'Save answers', exitLabel: 'Cancel',
+            searchPlaces: (text) => api.searchPlaces(text),
             onExit: () => refresh(),
-            onSubmit: async (a) => {
-              const saved = await api.saveQuestionnaire(a);
+            onSubmit: async (a, { presented_order }) => {
+              const saved = await api.saveQuestionnaire(a, presented_order);
               pendingNotice = savedMessage(saved.declared);
               await refresh();
             },

@@ -46,11 +46,20 @@ def load_canned_answers(path: Path | None = None) -> dict[str, dict]:
 
 
 def apply_answers(
-    db: Database, user_id: int, qs: QuestionSet, clean: dict[str, Any], *, commit: bool = True
+    db: Database,
+    user_id: int,
+    qs: QuestionSet,
+    clean: dict[str, Any],
+    *,
+    presented_order: dict[str, list[str]] | None = None,
+    commit: bool = True,
 ) -> dict[str, Any]:
     """Store validated answers, set the home they name and update the declared values.
 
-    `clean` must come from `qs.validate_answers`. Returns what happened:
+    `clean` must come from `qs.validate_answers`, and `presented_order` (when given) from
+    `qs.validate_presented_order`: the order each pair was shown in, stored with its
+    answer. A pair the client did not show this time keeps the order it was answered under
+    when its answer is unchanged. Returns what happened:
     `{"version": str, "home": {...} | None, "declared": {key: {"status", "value", "weight"}}}`
     where status is `set`, `unchanged`, `cleared`, `kept_override` or `none`.
 
@@ -63,8 +72,10 @@ def apply_answers(
     profile_store.ensure_tables(db)
     declared: dict[str, dict[str, Any]] = {}
     try:
+        previous = answer_store.latest_version(db, user_id)
         version = answer_store.next_version(db, user_id, qs.version)
-        answer_store.save_answers(db, user_id, version, clean, commit=False)
+        orders = _orders_to_store(db, user_id, qs, clean, presented_order or {}, previous)
+        answer_store.save_answers(db, user_id, version, clean, presented_order=orders, commit=False)
         if qs.home_question() is not None:
             set_user_home(
                 db, user_id, qs.home_answer(clean), qs.home_jurisdiction(clean), commit=False
@@ -114,3 +125,29 @@ def apply_answers(
         else {"name": home.name, "jurisdiction": qs.home_jurisdiction(clean)},
         "declared": declared,
     }
+
+
+def _orders_to_store(
+    db: Database,
+    user_id: int,
+    qs: QuestionSet,
+    clean: dict[str, Any],
+    given: dict[str, list[str]],
+    previous: str | None,
+) -> dict[str, list[str]]:
+    """The order to record for each pair: what the client showed, else the order the same
+    answer was first given under. An answer that changed with no order shown has none."""
+    orders = dict(given)
+    if previous is None:
+        return orders
+    earlier_answers = answer_store.get_answers(db, user_id, previous)
+    earlier_orders = answer_store.get_presented_order(db, user_id, previous)
+    for q in qs.questions:
+        if (
+            q.kind == "pair"
+            and q.id not in orders
+            and q.id in earlier_orders
+            and earlier_answers.get(q.id) == clean[q.id]
+        ):
+            orders[q.id] = earlier_orders[q.id]
+    return orders

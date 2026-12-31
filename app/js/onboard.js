@@ -112,16 +112,21 @@ function pairControl(q, state, change, random, orders) {
   return body;
 }
 
-// The starting area: tap the map, or use the current location (only when asked), or say
-// you are not sure. Coordinates are never typed or shown; the server rounds the point to
-// about a kilometre and reads the jurisdiction from it.
-function homeControl(q, state, change) {
+// The starting area: search for a town, lake or river by name, tap the map, use the current
+// location (only when asked), or say you are not sure. A person without location access, or
+// who cannot place themselves on a map, can still answer by name. Coordinates are never typed
+// or shown; the server rounds the point to about a kilometre and reads the jurisdiction from it.
+function homeControl(q, state, change, searchPlaces) {
   const body = h('div', { class: 'home' });
   const status = h('p', { class: 'muted small', role: 'status', 'aria-live': 'polite' });
   const name = h('input', { type: 'text', 'aria-label': 'Name this area', placeholder: 'Name this area, such as your town', maxlength: 120, autocomplete: 'off' });
   const notSure = h('button', { type: 'button', class: 'btn' }, NOT_SURE);
   const locate = h('button', { type: 'button', class: 'btn' }, 'Use my current location');
   const mapEl = h('div', { class: 'home-map', role: 'application', 'aria-label': 'Map. Tap to choose where you usually start a fishing trip.' });
+  const query = h('input', { type: 'search', 'aria-label': 'Search for a town, lake or river', placeholder: 'Search for a town, lake or river', maxlength: 100, autocomplete: 'off' });
+  const find = h('button', { type: 'button', class: 'btn' }, 'Search');
+  const found = h('ul', { class: 'home-results', 'aria-label': 'Places found' });
+  const searchStatus = h('p', { class: 'muted small', role: 'status', 'aria-live': 'polite' });
   const current = state[q.id];
   if (current && !current.unknown) name.value = current.name || '';
   let marker = null;
@@ -133,7 +138,8 @@ function homeControl(q, state, change) {
     notSure.setAttribute('aria-pressed', String(!!(a && a.unknown)));
     status.textContent = !a ? 'Nothing chosen yet.' : a.unknown ? 'You said you are not sure yet. You can set it later in Account.' : 'Starting area chosen.';
   };
-  const choose = (lat, lng) => {
+  const choose = (lat, lng, placeName) => {
+    if (placeName) name.value = placeName;
     state[q.id] = { name: name.value.trim() || undefined, lat, lng };
     if (!state[q.id].name) delete state[q.id].name;
     if (map && window.L) {
@@ -151,6 +157,36 @@ function homeControl(q, state, change) {
     change();
   });
   notSure.addEventListener('click', () => { state[q.id] = { unknown: true }; show(); change(); });
+  // Only a press of Search (or Enter) asks: never a keystroke, so one question is one lookup.
+  const search = async () => {
+    const text = query.value.trim();
+    clear(found);
+    if (text.length < 3) { searchStatus.textContent = 'Type at least 3 letters to search.'; return; }
+    searchStatus.textContent = 'Searching…';
+    find.disabled = true;
+    try {
+      const { results } = await searchPlaces(text);
+      searchStatus.textContent = results.length
+        ? 'Choose the place you mean. Check the region, in case two towns share a name.'
+        : 'No place found by that name. Try another spelling, tap the map, or choose Not sure.';
+      for (const r of results) {
+        found.append(h('li', null, h('button', { type: 'button', class: 'btn result', onclick: () => {
+          clear(found);
+          searchStatus.textContent = `Chosen: ${r.label}`;
+          choose(r.lat, r.lng, r.name);
+          if (map) map.setView([r.lat, r.lng], 11);
+        } }, r.label)));
+      }
+    } catch (e) {
+      // The reason is the server's own words (too many searches, or search is down), and the
+      // other ways of answering are still there.
+      searchStatus.textContent = e.message || 'Search did not work. Tap the map or choose Not sure.';
+    } finally {
+      find.disabled = false;
+    }
+  };
+  find.addEventListener('click', search);
+  query.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
   locate.addEventListener('click', () => {
     if (!navigator.geolocation) { status.textContent = 'This browser cannot share a location. Tap the map instead.'; return; }
     status.textContent = 'Asking for your location…';
@@ -160,7 +196,10 @@ function homeControl(q, state, change) {
       { maximumAge: 600000, timeout: 10000 },
     );
   });
-  body.append(h('div', { class: 'home-actions' }, locate, notSure), mapEl, h('label', { class: 'home-name' }, h('span', null, 'Name this area'), name), status);
+  if (searchPlaces) body.append(h('div', { class: 'home-search' }, h('div', { class: 'home-actions' }, query, find), searchStatus, found));
+  body.append(
+    h('div', { class: 'home-actions' }, locate, notSure), mapEl,
+    h('label', { class: 'home-name' }, h('span', null, 'Name this area'), name), status);
   show();
 
   // Leaflet needs the element in the page before it can measure it, so start it a tick later.
@@ -179,13 +218,17 @@ function homeControl(q, state, change) {
   return { body, start, stop: () => { if (map) { map.remove(); map = null; marker = null; } } };
 }
 
-// Returns { el, answers(), complete(), step() }.
+// Returns { el, answers(), presentedOrder(), complete(), step() }.
 //   questions  the list from GET /onboarding/questions
 //   initial    answers already given (settings), in the shape the API stores
-//   onSubmit   async (answers) => void, called by the summary's button; if it throws, the
-//              message is shown and the answers stay as they are
+//   onSubmit   async (answers, { presented_order }) => void, called by the summary's button;
+//              presented_order is the left-to-right order each pair was shown in, which the
+//              server keeps with the answer so a lean toward the left card can be audited.
+//              If it throws, the message is shown and the answers stay as they are
 //   onExit     called by Back on the first question (leave without saving)
-export function renderQuestionnaire(questions, { initial = {}, submitLabel = 'Create account', exitLabel = 'Back', onSubmit, onExit, random = Math.random } = {}) {
+//   searchPlaces  async (text) => { results: [{ name, label, lat, lng }] }, for the starting-area
+//              question's name search; without it the question offers the map and Not sure only
+export function renderQuestionnaire(questions, { initial = {}, submitLabel = 'Create account', exitLabel = 'Back', onSubmit, onExit, searchPlaces, random = Math.random } = {}) {
   const state = { ...initial };
   const orders = new Map();
   const el = h('div', { class: 'qflow' });
@@ -194,6 +237,8 @@ export function renderQuestionnaire(questions, { initial = {}, submitLabel = 'Cr
   const complete = () => questions.every(answered);
   let step = complete() ? total : Math.max(0, questions.findIndex((q) => !answered(q)));
   let home = null;
+  // Only the pairs this session actually showed: an unseen pair has no order to record.
+  const presentedOrder = () => Object.fromEntries([...orders].map(([id, opts]) => [id, opts.map((o) => o.value)]));
 
   function go(i) {
     if (home) { home.stop(); home = null; }
@@ -222,7 +267,7 @@ export function renderQuestionnaire(questions, { initial = {}, submitLabel = 'Cr
     let control;
     if (q.kind === 'pair') control = pairControl(q, state, sync, random, orders);
     else if (q.kind === 'multi_choice') control = multiControl(q, state, sync);
-    else if (q.kind === 'home') { home = homeControl(q, state, sync); control = home.body; }
+    else if (q.kind === 'home') { home = homeControl(q, state, sync, searchPlaces); control = home.body; }
     else control = choiceControl(q, state, sync);
     sync();
     next.addEventListener('click', () => { if (answered(q)) go(step + 1); });
@@ -249,7 +294,7 @@ export function renderQuestionnaire(questions, { initial = {}, submitLabel = 'Cr
       if (!complete() || !onSubmit) return;
       submit.disabled = true;
       error.textContent = '';
-      try { await onSubmit({ ...state }); } catch (e) { error.textContent = e.message; submit.disabled = false; }
+      try { await onSubmit({ ...state }, { presented_order: presentedOrder() }); } catch (e) { error.textContent = e.message; submit.disabled = false; }
     });
     submit.disabled = !complete();
     return h('div', { class: 'qstep' }, h('p', { class: 'kicker' }, 'Review'), title,
@@ -259,5 +304,5 @@ export function renderQuestionnaire(questions, { initial = {}, submitLabel = 'Cr
   }
 
   render();
-  return { el, answers: () => ({ ...state }), complete, step: () => step, go };
+  return { el, answers: () => ({ ...state }), presentedOrder, complete, step: () => step, go };
 }

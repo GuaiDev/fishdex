@@ -12,8 +12,12 @@ from typing import Any
 from src.jurisdictions.base import Jurisdiction
 from src.jurisdictions.registry import get_jurisdiction
 from src.models.profile import Location
-from src.services.context import angler_profile
-from src.services.context.render import render_angler_profile, render_angler_style
+from src.services.context import angler_profile, capabilities
+from src.services.context.render import (
+    render_angler_profile,
+    render_angler_style,
+    render_capabilities,
+)
 from src.settings import default_jurisdiction
 from src.storage.profile import get_user_home
 
@@ -33,6 +37,8 @@ class PromptInputs:
     jurisdiction: Jurisdiction
     profile: Any
     """The blended angler profile (`context.angler_profile`)."""
+    capabilities: Any
+    """What the angler can do (`context.capabilities`): the limits no style overrides."""
 
 
 def prompt_inputs(db: Any, user_id: int) -> PromptInputs:
@@ -48,6 +54,7 @@ def prompt_inputs(db: Any, user_id: int) -> PromptInputs:
         home_location=home,
         jurisdiction=get_jurisdiction(code or default_jurisdiction()),
         profile=angler_profile(db, user_id=user_id),
+        capabilities=capabilities(db, user_id=user_id),
     )
 
 
@@ -79,6 +86,8 @@ def _format_angler(inputs: PromptInputs) -> str:
         f"- Home jurisdiction: {inputs.jurisdiction.code}",
     ]
     lines += render_angler_profile(inputs.profile)
+    # Limits before taste: the capability block is read ahead of the style block.
+    lines += ["", render_capabilities(inputs.capabilities)]
     lines += ["", render_angler_style(inputs.profile)]
     return "\n".join(lines)
 

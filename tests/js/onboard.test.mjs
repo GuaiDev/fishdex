@@ -228,6 +228,102 @@ test('home: without a map library the other two ways still work', async () => {
   assert.equal(btn(f, 'Next').disabled, false);
 });
 
+// ── searching for the starting area by name ─────────────────────────────────
+
+const searchBox = (f) => f.el.all((e) => e.tag === 'input' && e.attrs.type === 'search')[0];
+const OAKVILLE = { name: 'Oakville', label: 'Oakville, Halton Region, Ontario, Canada', lat: 43.447, lng: -79.667 };
+const IOWA = { name: 'Oakville', label: 'Oakville, Eliot Township, Louisa County, Iowa, United States', lat: 41.1, lng: -91.04 };
+const resultButtons = (f) => f.el.all((e) => e.tag === 'button' && e.classes.has('result'));
+
+test('home search: a person with no location access and no map can answer by name', async () => {
+  const asked = [];
+  const f = renderQuestionnaire(QUESTIONS, { random: first, searchPlaces: async (text) => { asked.push(text); return { results: [OAKVILLE, IOWA] }; } });
+  await tick();
+  assert.ok(searchBox(f), 'the search box is offered');
+  searchBox(f).value = ' Oakville ';
+  assert.deepEqual(asked, [], 'nothing is asked while typing');
+  btn(f, 'Search').fire('click');
+  await tick();
+  assert.deepEqual(asked, ['Oakville']);
+  // Both towns of the name are offered with their region, so the person can tell them apart.
+  assert.deepEqual(resultButtons(f).map((b) => b.textContent), [OAKVILLE.label, IOWA.label]);
+  assert.equal(f.complete(), false);
+  resultButtons(f)[0].fire('click');
+  assert.deepEqual(f.answers().starting_area, { name: 'Oakville', lat: 43.447, lng: -79.667 });
+  assert.equal(btn(f, 'Next').disabled, false);
+  assert.match(f.el.textContent, /Chosen: Oakville, Halton Region/);
+});
+
+test('home search: Enter searches, a short text does not, and the choice moves the map', async () => {
+  const { map } = leaflet();
+  let moved = null;
+  map.setView = (at, z) => { moved = [at, z]; return map; };
+  const asked = [];
+  const f = renderQuestionnaire(QUESTIONS, { random: first, searchPlaces: async (t) => { asked.push(t); return { results: [OAKVILLE] }; } });
+  await tick();
+  searchBox(f).value = 'ab';
+  btn(f, 'Search').fire('click');
+  await tick();
+  assert.deepEqual(asked, []);
+  assert.match(f.el.textContent, /at least 3 letters/);
+  searchBox(f).value = 'Oakville';
+  searchBox(f).fire('keydown', { key: 'Enter', preventDefault() {} });
+  await tick();
+  assert.deepEqual(asked, ['Oakville']);
+  resultButtons(f)[0].fire('click');
+  assert.deepEqual(moved, [[43.447, -79.667], 11]);
+  delete window.L;
+});
+
+test('home search: no match and a failed search say what else can be done, and Not sure still works', async () => {
+  let reply = { results: [] };
+  const f = renderQuestionnaire(QUESTIONS, { random: first, searchPlaces: async () => { if (reply.error) throw reply.error; return reply; } });
+  await tick();
+  searchBox(f).value = 'zzqxjvk';
+  btn(f, 'Search').fire('click');
+  await tick();
+  assert.match(f.el.textContent, /No place found by that name/);
+  assert.equal(resultButtons(f).length, 0);
+  reply = { error: new Error('Too many searches. Wait a moment, or tap the map instead.') };
+  btn(f, 'Search').fire('click');
+  await tick();
+  assert.match(f.el.textContent, /Too many searches/);
+  assert.equal(btn(f, 'Search').disabled, false, 'search can be tried again');
+  btn(f, 'Not sure yet').fire('click');
+  assert.deepEqual(f.answers().starting_area, { unknown: true });
+});
+
+test('home search: without a searchPlaces function the question has no search box', () => {
+  const f = renderQuestionnaire(QUESTIONS, { random: first });
+  assert.equal(searchBox(f), undefined);
+  assert.ok(btn(f, 'Use my current location'));
+});
+
+// ── the order each pair was shown in ────────────────────────────────────────
+
+test('the order each pair was shown in goes to the server with the answers', async () => {
+  const sent = [];
+  let calls = 0;
+  const f = renderQuestionnaire(QUESTIONS, {
+    random: () => { calls += 1; return calls === 1 ? 0.9 : 0.1; }, // the first pair is flipped, the second is not
+    initial: { starting_area: { unknown: true }, water_access: ['shore'], transport: 'car' },
+    submitLabel: 'Save',
+    onSubmit: async (answers, extras) => { sent.push([answers, extras]); },
+  });
+  assert.deepEqual(f.presentedOrder(), { familiar_or_new: ['b', 'a'] });
+  choose(f, 'a'); btn(f, 'Next').fire('click');
+  assert.deepEqual(f.presentedOrder(), { familiar_or_new: ['b', 'a'], size_interest: ['a', 'b'] });
+  choose(f, 'b'); btn(f, 'Review').fire('click');
+  await btn(f, 'Save').fire('click');
+  assert.deepEqual(sent[0][1], { presented_order: { familiar_or_new: ['b', 'a'], size_interest: ['a', 'b'] } });
+  assert.equal(sent[0][0].size_interest, 'b');
+});
+
+test('a pair that was never shown has no order to send', () => {
+  const f = renderQuestionnaire(QUESTIONS, { random: first, initial: filled() });
+  assert.deepEqual(f.presentedOrder(), {});
+});
+
 function filled() {
   return {
     starting_area: { name: 'Oakville', lat: 43.45, lng: -79.68 }, water_access: ['shore'], transport: 'unknown',

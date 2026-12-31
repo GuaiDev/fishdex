@@ -123,6 +123,58 @@ The result is `{version, home, declared: {<key>: {status, value, weight}}}` wher
   overwrites; clear it with `DELETE /profile/declared/{key}` to let the answer apply;
 - `none`: nothing to write and nothing was there.
 
+`PUT` (and signup) also take an optional `"presented_order": {<pair id>: ["a", "b"] | ["b", "a"]}`:
+the left-to-right order each this-or-that pair was shown in, which is random per session. It is
+stored on that pair's answer row (`questionnaire_answers.presented_order`) so a lean toward the left
+card can be audited later; it never changes what an answer means. Only pairs the screen showed are
+sent. A malformed order is a `422` (key `presented_order.<pair id>`) and nothing is saved. When a
+save does not show a pair again and its answer is unchanged, the order it was first answered under
+is carried to the new version; a changed answer with no order shown has none (`NULL`, never guessed).
+
+### What the capability answers do
+
+`water_access`, `transport`, `travel_limit`, `outing_time` and the starting area are read as a
+typed **capability profile** (`context.capabilities(db, user_id=...)`, `CapabilityProfile` in
+`src/models/capabilities.py`) from the newest answer version, on every request, with no cache.
+Each field has a `state`: `known`, `unbounded` (travel "as far as it takes", time "a full day"),
+`varies`, `unknown` (answered "Not sure yet") or `not_asked` (no answer exists). Only `known`
+limits anything; the rest are reported as what they are and checked against nothing, so a missing
+answer never passes as "fine". Capabilities are declared, never inferred from trips, and never decay.
+
+They are limits, not tastes: they are applied after ranking and before any style, so a preference
+(the explore dial, water type, a pair answer) can reorder what fits and can never bring back what
+does not.
+
+- **Coach and chat** prompts carry a "What this angler can do" block, ahead of the style block,
+  with the rule that style never widens it (`render_capabilities`).
+- **`GET /map/spots?new_to_me=true`** leaves out spots the angler cannot do, and says so in
+  `meta.capabilities` = `{left_out, examples: [{spot_id, title, reasons[]}]}`. Each spot kept
+  carries `properties.fits_you` = `{title, excluded, items: [{kind: access|travel|time, verdict, text}], note}`.
+  Only an angler who answered the capability questions is filtered or annotated.
+- **`GET /map/spots/{spot_id}`** has `card.fit_for_you` (same shape, `null` when they have not
+  answered). It is per person and never part of the shared card.
+- **`explore_water`** (the agent tool; `explore()`) leaves out reaches beyond their travel or time,
+  counts them in `excluded_by_capability`, and gives each result a `feasibility`.
+
+What is enforced, and what is not. **Distance** is straight-line from the starting area and
+travel time is never routed, so a bound is enforced only where the place is out of reach even at
+the fastest plausible speed for how they travel (on foot 6, bike 25, public transport 60, car and
+"a mix" or unstated 100 km/h): verdict `beyond`. Anything else is `unverified`, shown as "not
+checked against your limit", never as a fit. Outing time counts there and back plus 30 minutes on
+the water. **Access** comes from what the spot record holds: a mapped public fishing spot suits the
+shore; a boat launch with no parking, trailhead or road crossing mapped nearby is "reached only by
+water, as mapped" and is left out for someone with no boat or paddlecraft (a borrowed boat reads
+"occasional"). The data has no true boat-only fact, so everything else is `unknown`.
+
+A starting-area name is searched with a public, rate-limited route, `GET /places/search?q=`
+(no token; 3 to 100 characters). It returns `{query, results: [{name, label, lat, lng, kind}],
+attribution}`; `label` carries the region so two towns of one name can be told apart. `400` for
+text that cannot be searched, `429` with `Retry-After` when asking too often (20 searches per
+address per 5 minutes, and 30 lookups a minute that actually reach the source; an answer already
+held costs none of the second), `503` when the source cannot be reached. Answers are cached on disk
+(a month; a confirmed "no such place" a day) and requests to the source are spaced a second apart,
+per its usage policy. Nothing in it is specific to a country.
+
 A clear A or B on a pair is worth weight 4 and the questionnaire may put at most 6 on one
 dimension (`DIMENSION_WEIGHT_CAP`); Both on orientation or explore is the midpoint at weight 1;
 Both on size or small-fish interest seeds nothing. These are starting constants, not measured.

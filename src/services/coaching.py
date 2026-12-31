@@ -23,6 +23,7 @@ from sqlite_utils import Database
 from src import llm
 from src.services.context import (
     angler_profile,
+    capabilities,
     describe,
     describe_species,
     species_history,
@@ -30,6 +31,7 @@ from src.services.context import (
 )
 from src.services.context.render import (
     render_angler_style,
+    render_capabilities,
     render_place_context,
     render_species_context,
     render_species_history,
@@ -63,7 +65,12 @@ _RULES = """Rules you must follow:
 - Never promise or predict size or catch outcomes, and never suggest seeing
   "any unseen species" as a goal.
 - The angler style block shapes emphasis only, never which facts are shown.
-  A question that clearly asks for a specific direction is answered directly."""
+  A question that clearly asks for a specific direction is answered directly.
+- The "What this angler can do" block is a set of limits, and it comes before
+  style. Never suggest an outing, a place or a method that needs a way of
+  fishing, a distance or an amount of time outside it, however well it would
+  suit their style or what they asked for. Ask what you would need to know
+  where a limit is not stated."""
 
 _SAR_RULES = """
 CONSERVATION OVERRIDE — this species carries a conservation flag.
@@ -109,6 +116,7 @@ def get_species_coaching(
         render_species_context(species_ctx),
         render_species_history(history),
         render_user_layer(layer),
+        render_capabilities(capabilities(db, user_id=user_id)),
         render_angler_style(angler_profile(db, user_id=user_id)),
     ]
     # Gated on an affirmative listing signal, not on `sar_alert`. Every species
@@ -163,6 +171,7 @@ def get_location_coaching(
             f'The angler asked: "{question}"',
             render_place_context(ctx),
             render_user_layer(layer),
+            render_capabilities(capabilities(db, user_id=user_id)),
             render_angler_style(angler_profile(db, user_id=user_id)),
             "Structure your answer as: what worked here, what didn't, and one "
             "specific thing to try next visit. If this angler has never fished "

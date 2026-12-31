@@ -9,6 +9,7 @@ Three entry points:
     explore(area, filters) ranks places the user hasn't been
     user_layer(user)       derived patterns, angler profile, known gaps
     angler_profile(user)   the profile with declared values blended in
+    capabilities(user)     what the angler can do: the limits no preference overrides
 
 Callers do not choose slices. Bundles are determined by caller type here, in
 Python — letting surfaces request slices individually would recreate the
@@ -30,6 +31,13 @@ from src.models.context import (
 )
 from src.services.context import place as place_mod
 from src.services.context import slices, translate
+from src.services.context.feasibility import (
+    assess_point,
+    beyond_reach,
+    check_time,
+    check_travel,
+    haversine_km_many,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -182,10 +190,21 @@ def explore(
     if seen:
         near = near[~near["ogf_id"].isin(seen)]
 
+    # What the angler said they can do comes after ranking and before the cut to
+    # `limit`: a reach beyond their travel or time is not a candidate however well it
+    # scored, and what was left out is counted so the cut is never silent.
+    cap = capabilities(db, user_id=user_id)
+    near, left_out, left_out_examples = _apply_reach(cap, near)
+
     if near.empty:
         return ExploreResponse(
-            empty_reason=EmptyReason.NO_RECORDS_IN_RADIUS,
+            # Candidates that all fell outside what the angler said they can do are not
+            # "no records in the radius": that reason would send them looking elsewhere
+            # for data when the fix is a wider limit. The count carries the real reason.
+            empty_reason=None if left_out else EmptyReason.NO_RECORDS_IN_RADIUS,
             excluded_count=int(len(excluded)),
+            excluded_by_capability=left_out,
+            excluded_by_capability_examples=left_out_examples,
         )
 
     results = [
@@ -206,6 +225,9 @@ def explore(
                 _tristate(row.get("access_is_measured")),
             ),
             is_confluence=bool(row.get("is_confluence_segment", False)),
+            feasibility=assess_point(cap, float(row["centroid_lat"]), float(row["centroid_lng"]))
+            if cap.answered
+            else None,
         )
         for _, row in near.head(limit).iterrows()
     ]
@@ -217,12 +239,42 @@ def explore(
         results=results,
         excluded_count=int(len(excluded)),
         excluded_examples=_gate_examples(excluded),
+        excluded_by_capability=left_out,
+        excluded_by_capability_examples=left_out_examples,
         tied_at_top=tied,
         results_on_placeholder_access=sum(1 for r in results if r.access_is_measured is False),
         results_with_unknown_access_coverage=sum(
             1 for r in results if r.access_is_measured is None
         ),
     )
+
+
+def _apply_reach(cap, near):
+    """Drop reaches the angler's travel or time bound puts out of reach.
+
+    Returns (kept, how many were left out, up to three examples in words). Only a
+    `beyond` verdict removes anything: with no starting area, no bound, or a bound they
+    gave as unknown, nothing is removed and nothing is claimed to fit.
+    """
+    from src.services.context import capability_words as capw
+
+    if not cap.anything_known or cap.home.state != "known" or near.empty:
+        return near, 0, []
+    km = haversine_km_many(cap.home.lat, cap.home.lng, near["centroid_lat"], near["centroid_lng"])
+    out = km.map(lambda k: beyond_reach(cap, float(k)))
+    if not out.any():
+        return near, 0, []
+    examples = []
+    for idx in near[out].head(3).index:
+        row = near.loc[idx]
+        name = row.get("watercourse_name") or f"segment {int(row['ogf_id'])}"
+        why = check_travel(cap, float(km.loc[idx]))
+        if why.verdict != "beyond":
+            why = check_time(cap, float(km.loc[idx]))
+            examples.append(f"{name}: {capw.time_text(why)}")
+        else:
+            examples.append(f"{name}: {capw.travel_text(why)}")
+    return near[~out], int(out.sum()), examples
 
 
 def _access_field(score: float, measured: bool | None) -> ContextField:
@@ -359,6 +411,18 @@ def angler_profile(db: Database, *, user_id: int):
     return blend(db, profile)
 
 
+def capabilities(db: Database, *, user_id: int):
+    """What this angler can actually do, read from their newest questionnaire answers.
+
+    Typed and declared: water access, transport, how far, how long, and where they
+    start. Every field says whether it is known; none is ever inferred from trips. Read
+    live (one small query), never cached, so an edit applies on the next request.
+    """
+    from src.services.context.capability_reader import build_capabilities
+
+    return build_capabilities(db, user_id)
+
+
 def recompute_user_layer(db: Database, *, user_id: int):
     """Rebuild and store the derived layer. Call after writing a session.
 
@@ -384,6 +448,7 @@ __all__ = [
     "Place",
     "PlaceContext",
     "angler_profile",
+    "capabilities",
     "describe",
     "describe_species",
     "explore",

@@ -161,6 +161,10 @@ dialog::backdrop{ background:rgba(30,42,39,.45); }
 .home{ display:flex; flex-direction:column; gap:10px; }
 .home-actions{ display:flex; gap:10px; flex-wrap:wrap; }
 .home-actions .btn,.qnav .btn{ min-height:44px; }
+.home-search{ display:flex; flex-direction:column; gap:8px; }
+.home-search input[type=search]{ flex:1 1 200px; min-height:44px; }
+.home-results{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:6px; }
+.home-results .btn.result{ width:100%; min-height:44px; text-align:left; white-space:normal; }
 .home-actions .btn.on{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent) inset; }
 .home-map{ height:240px; border:1px solid var(--line2); border-radius:16px; overflow:hidden; background:var(--line); }
 .qnav{ display:flex; justify-content:space-between; gap:12px; margin-top:4px; }

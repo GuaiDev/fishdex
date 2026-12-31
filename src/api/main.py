@@ -80,6 +80,7 @@ from fastapi.responses import FileResponse, JSONResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
+from src.api.rate_limit import SlidingWindowLimiter  # noqa: E402
 from src.api.request_limits import (  # noqa: E402
     MAX_CATCHES_JSON_CHARS,
     MAX_LOG_TEXT_CHARS,
@@ -577,12 +578,79 @@ def onboarding_questions():
     return {"version": qs.version, "questions": [q.model_dump() for q in qs.questions]}
 
 
+# Place search for the starting-area question. It is read before an account exists, so it
+# is public, and limited by who asks (their address) and by one shared allowance for the
+# lookups that actually reach the upstream service (cached answers are free).
+_place_search_per_client = SlidingWindowLimiter(limit=20, window_s=300)
+_place_search_upstream = SlidingWindowLimiter(limit=30, window_s=60)
+
+
+def _client_key(request: Request) -> str:
+    """Who is asking: the address Fly's edge saw (it sets the header, a client cannot), else
+    the connection's own. Only the shared upstream allowance is relied on if that is spoofed."""
+    return request.headers.get("fly-client-ip") or (request.client.host if request.client else "")
+
+
+@app.get("/places/search")
+def search_places(request: Request, q: str = ""):
+    """Search for a place by name, for the starting-area question. Public and rate-limited.
+
+    `q` is a town, lake, river or park (3 to 100 characters). Returns
+    `{"query", "results": [{"name", "label", "lat", "lng", "kind"}], "attribution"}`; the
+    `label` carries the region as the source names it, so two towns of one name can be told
+    apart. An empty `results` is a real answer (no such place). 400 for text that cannot be
+    searched, 429 with Retry-After when asking too often, 503 when the lookup service is
+    not reachable (the person can still tap the map or answer Not sure).
+    """
+    from src.services import place_search
+
+    try:
+        query = place_search.clean_query(q)
+    except place_search.BadQuery as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    ok, retry = _place_search_per_client.allow(_client_key(request))
+    if not ok:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many searches. Wait a moment, or tap the map instead.",
+            headers={"Retry-After": str(retry)},
+        )
+    hits = place_search.cached(query)
+    if hits is None:
+        ok, retry = _place_search_upstream.allow()
+        if not ok:
+            raise HTTPException(
+                status_code=429,
+                detail="Place search is busy. Try again in a moment, or tap the map instead.",
+                headers={"Retry-After": str(retry)},
+            )
+        try:
+            hits = place_search.lookup(query)
+        except place_search.PlaceSearchUnavailable:
+            _log.warning("place search upstream unavailable", exc_info=True)
+            raise HTTPException(
+                status_code=503,
+                detail="Place search is not available right now. Tap the map or choose Not sure.",
+            )
+    return JSONResponse(
+        {
+            "query": query,
+            "results": [h.model_dump() for h in hits],
+            "attribution": "Place search © OpenStreetMap contributors",
+        },
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
+
+
 @app.post("/auth/signup")
 def signup(body: dict):
     """
     Redeem an invite code and create an account, with an answer to every onboarding question.
     Body: {"code": "A3KX9P2Q", "username": "jake", "display_name": "Jake",
-           "answers": {<question id>: <answer>, ...}}  (questions: GET /onboarding/questions)
+           "answers": {<question id>: <answer>, ...},
+           "presented_order": {<pair id>: ["a", "b"] | ["b", "a"], ...}}  (optional: the
+           left-to-right order each this-or-that pair was shown in, kept with its answer)
+           (questions: GET /onboarding/questions)
     Returns: {"token": "...", "user_id": N, "username": "..."}
     Missing, unknown or invalid answers are a 422 naming each question; no account is made.
     """
@@ -603,7 +671,13 @@ def signup(body: dict):
     questions = _onboarding_questions()
     db = get_db()
     result = redeem_invite_code(
-        db, code, username, display_name, questions=questions, answers=body.get("answers")
+        db,
+        code,
+        username,
+        display_name,
+        questions=questions,
+        answers=body.get("answers"),
+        presented_order=body.get("presented_order"),
     )
     if not result["success"]:
         if "problems" in result:
@@ -1900,7 +1974,9 @@ def get_questionnaire_answers(user: UserContext = Depends(get_user_context)):
 
 @app.put("/profile/questionnaire")
 def put_questionnaire_answers(body: dict, user: UserContext = Depends(get_user_context)):
-    """Change questionnaire answers: {"answers": {<question id>: <answer>, ...}}, all of them.
+    """Change questionnaire answers: {"answers": {<question id>: <answer>, ...}}, all of them,
+    plus an optional "presented_order" ({<pair id>: ["a", "b"] | ["b", "a"]}: the order each
+    pair was shown in, stored with its answer).
 
     The whole set is checked like signup (a missing or invalid answer is a 422 naming each
     question and nothing is saved) and stored as a new answer version; the earlier version
@@ -1916,12 +1992,13 @@ def put_questionnaire_answers(body: dict, user: UserContext = Depends(get_user_c
     qs = _onboarding_questions()
     try:
         clean = qs.validate_answers(body.get("answers"))
+        order = qs.validate_presented_order(body.get("presented_order"))
     except AnswerError as e:
         raise HTTPException(
             status_code=422,
             detail={"message": "Every question must be answered.", "problems": e.problems},
         )
-    return apply_answers(get_db(), user.user_id, qs, clean)
+    return apply_answers(get_db(), user.user_id, qs, clean, presented_order=order)
 
 
 @app.post("/profile/concept-events", status_code=201)
