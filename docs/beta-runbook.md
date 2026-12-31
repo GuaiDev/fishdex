@@ -30,15 +30,16 @@ it comes from reading the code, not from a run.
    and total messages. **(unverified on host)**
 4. Send the tester the code and the app address (the Vercel URL). One code makes one account.
 
-If sign-up answers 503, the onboarding question set is still stand-ins (PLAN.md DL-25).
-Do not set `FISHBOT_ALLOW_STAND_IN_QUESTIONS` on the host; fix the question set.
+If sign-up answers 503, the onboarding question set (`data/questionnaire/questions.json`) could
+not be loaded; the API log names the error. Sign-up stays closed until it loads: there is no
+account without the questionnaire.
 
 ### What to tell a tester
 
 Plain text is fine. Cover:
 
 - Open the app, tap Sign in, enter the invite code, pick a username (letters and numbers,
-  2 to 20 characters), and answer the onboarding questions. All of them are required.
+  2 to 20 characters), and answer the onboarding questions. All of them are required, and every one has a "Not sure" answer.
 - This is a small private beta. Things will break. The Feedback button in the header goes
   straight to the operator; use it for anything odd.
 - Their trips, catches, photos (GPS tags removed) and chat text are stored on the operator's

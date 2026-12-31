@@ -554,16 +554,14 @@ def health():
 
 
 def _onboarding_questions():
-    """The question set to serve, or a 503: with only stand-ins, nobody signs up."""
-    from src.services.questionnaire import (
-        StandInQuestionsRefused,
-        load_question_set,
-        stand_in_allowed_by_env,
-    )
+    """The question set to serve, or a 503: with no readable question set, nobody signs up
+    (no account without the questionnaire, so the safe failure is no account at all)."""
+    from src.services.questionnaire import load_question_set
 
     try:
-        return load_question_set(allow_stand_in=stand_in_allowed_by_env())
-    except StandInQuestionsRefused:
+        return load_question_set()
+    except Exception:
+        _log.exception("the onboarding question set could not be loaded")
         raise HTTPException(
             status_code=503,
             detail="Sign-up is not open yet: the onboarding questions are not ready.",
@@ -573,7 +571,8 @@ def _onboarding_questions():
 @app.get("/onboarding/questions")
 def onboarding_questions():
     """The questions every new account answers before it exists. Public: it is read
-    before sign-up. All of them are required; there is no skipping."""
+    before sign-up. All of them are required; there is no skipping, and every one has a
+    "not sure" answer so an honest "I don't know" never blocks an account."""
     qs = _onboarding_questions()
     return {"version": qs.version, "questions": [q.model_dump() for q in qs.questions]}
 
@@ -1873,6 +1872,56 @@ def get_profile_presentation(user: UserContext = Depends(get_user_context)):
     from src.storage.database import get_db
 
     return presentation(angler_profile(get_db(), user_id=user.user_id))
+
+
+@app.get("/profile/questionnaire")
+def get_questionnaire_answers(user: UserContext = Depends(get_user_context)):
+    """The caller's current questionnaire answers, for the settings screen.
+
+    `answers` holds only the answers that still fit the current questions (a reworded or
+    removed question is asked again, not guessed); `unanswered` names the rest, which is
+    every question for an account that predates the questionnaire. `version` is the
+    answer version the answers were read from, or null if there is none.
+    """
+    from src.storage import questionnaire as answer_store
+    from src.storage.database import get_db
+
+    qs = _onboarding_questions()
+    db = get_db()
+    answers = qs.usable_answers(answer_store.get_answers(db, user.user_id))
+    return {
+        "questions_version": qs.version,
+        "version": answer_store.latest_version(db, user.user_id),
+        "questions": [q.model_dump() for q in qs.questions],
+        "answers": answers,
+        "unanswered": [q.id for q in qs.questions if q.id not in answers],
+    }
+
+
+@app.put("/profile/questionnaire")
+def put_questionnaire_answers(body: dict, user: UserContext = Depends(get_user_context)):
+    """Change questionnaire answers: {"answers": {<question id>: <answer>, ...}}, all of them.
+
+    The whole set is checked like signup (a missing or invalid answer is a 422 naming each
+    question and nothing is saved) and stored as a new answer version; the earlier version
+    is kept. The home the answers name replaces the user's home, and the declared style
+    values they seed are updated: a pair answered A/B or Both is written as a fading
+    starting value, "Not sure" removes the seed an earlier answer wrote, and a value set
+    from the style sliders in Account (an override) is kept. The result says which.
+    """
+    from src.models.questionnaire import AnswerError
+    from src.services.questionnaire import apply_answers
+    from src.storage.database import get_db
+
+    qs = _onboarding_questions()
+    try:
+        clean = qs.validate_answers(body.get("answers"))
+    except AnswerError as e:
+        raise HTTPException(
+            status_code=422,
+            detail={"message": "Every question must be answered.", "problems": e.problems},
+        )
+    return apply_answers(get_db(), user.user_id, qs, clean)
 
 
 @app.post("/profile/concept-events", status_code=201)

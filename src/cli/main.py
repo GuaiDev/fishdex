@@ -1615,14 +1615,14 @@ def users() -> None:
 def create_test_anglers_cmd() -> None:
     """Make local test anglers (regular, explorer, pond lover) through the real sign-up path.
 
-    Uses the stand-in onboarding questions and canned answers, which only ever run on
-    this machine. Prints each angler's token. Run `reset-test-anglers` to remove them.
+    Answers the real onboarding questions with canned answers (data/questionnaire/
+    test_anglers.json). Prints each angler's token. Run `reset-test-anglers` to remove them.
     """
     from src.services.questionnaire import load_canned_answers, load_question_set
     from src.services.test_anglers import create_test_anglers
 
     db = get_db()
-    questions = load_question_set(allow_stand_in=True)
+    questions = load_question_set()
     results = create_test_anglers(db, questions, load_canned_answers())
     failed = False
     for r in results:
@@ -1639,7 +1639,7 @@ def create_test_anglers_cmd() -> None:
             console.print(f"[red]{r['username']} not created:[/red] {r['error']}")
     if failed:
         console.print(
-            "[red]The canned answers in data/questionnaire/stand_in_test_anglers.json "
+            "[red]The canned answers in data/questionnaire/test_anglers.json "
             "must match the questions in data/questionnaire/questions.json.[/red]"
         )
         raise typer.Exit(1)

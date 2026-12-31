@@ -1,41 +1,116 @@
-"""Loads the onboarding questions, and refuses placeholders unless told it is local.
+"""Loads the questionnaire and applies a person's answers to what the app knows about them.
 
-The question list is a data file so the real design is a file swap. While that file
-is a stand-in (`"stand_in": true`), no tester may see it: the loader raises unless the
-caller allows it, and the API only allows it when FISHBOT_ALLOW_STAND_IN_QUESTIONS=1.
-The result is that a server without the real questions cannot create an account at all,
-which is the safe failure: no account without the questionnaire.
+`apply_answers` is the one place answers become stored state. Signup and the settings
+screen both call it, so what a new account starts with and what an edit changes are the
+same rules:
+
+  * the whole set of answers is stored as a new answer version (the first save keeps the
+    questionnaire's own version label; each later save is `<version>.r<n>`);
+  * the starting area becomes the user's home (or clears it, if they are not sure);
+  * each pair answer is written to its profile dimension through the existing declared
+    value path as a *starting value that fades* (`is_override=False`), never as an
+    override. A settings slider override is left alone and reported as kept; a "Not sure"
+    removes a seed an earlier answer had written. A value that did not change is not
+    rewritten, so re-saving the same answers does not restart its fading.
 """
 
 import json
-import os
+import math
 from pathlib import Path
+from typing import Any
+
+from sqlite_utils import Database
 
 from src.models.questionnaire import QuestionSet
+from src.storage import angler_profile as profile_store
+from src.storage import questionnaire as answer_store
+from src.storage.profile import set_user_home
 
 QUESTIONS_PATH = Path("data/questionnaire/questions.json")
-CANNED_ANSWERS_PATH = Path("data/questionnaire/stand_in_test_anglers.json")
-ALLOW_STAND_IN_ENV = "FISHBOT_ALLOW_STAND_IN_QUESTIONS"
+CANNED_ANSWERS_PATH = Path("data/questionnaire/test_anglers.json")
 
 
-class StandInQuestionsRefused(RuntimeError):
-    """The question list is a placeholder and the caller did not say it is running locally."""
-
-
-def stand_in_allowed_by_env() -> bool:
-    return os.environ.get(ALLOW_STAND_IN_ENV, "").strip() == "1"
-
-
-def load_question_set(path: Path | None = None, *, allow_stand_in: bool = False) -> QuestionSet:
+def load_question_set(path: Path | None = None) -> QuestionSet:
+    """The questions, checked against the profile: a pair that names a dimension no
+    declared value can be written to is refused here, at load, not at someone's signup."""
     qs = QuestionSet.model_validate_json((path or QUESTIONS_PATH).read_text())
-    if qs.stand_in and not allow_stand_in:
-        raise StandInQuestionsRefused(
-            "the onboarding questions are stand-ins and are not served to testers; "
-            f"set {ALLOW_STAND_IN_ENV}=1 to run them locally"
-        )
+    for q in qs.questions:
+        if q.pair is not None:
+            profile_store.validate_key(q.pair.dimension)
     return qs
 
 
 def load_canned_answers(path: Path | None = None) -> dict[str, dict]:
     """Canned answers per test-angler type (regular, explorer, pond)."""
     return json.loads((path or CANNED_ANSWERS_PATH).read_text())["anglers"]
+
+
+def apply_answers(
+    db: Database, user_id: int, qs: QuestionSet, clean: dict[str, Any], *, commit: bool = True
+) -> dict[str, Any]:
+    """Store validated answers, set the home they name and update the declared values.
+
+    `clean` must come from `qs.validate_answers`. Returns what happened:
+    `{"version": str, "home": {...} | None, "declared": {key: {"status", "value", "weight"}}}`
+    where status is `set`, `unchanged`, `cleared`, `kept_override` or `none`.
+
+    With `commit=False` nothing is committed, so signup can make the answers part of the
+    same unit as the account; with the default, a failure part-way rolls everything back.
+    """
+    seeds = qs.declared_seeds(clean)
+    for key in seeds:
+        profile_store.validate_key(key)  # before any write
+    profile_store.ensure_tables(db)
+    declared: dict[str, dict[str, Any]] = {}
+    try:
+        version = answer_store.next_version(db, user_id, qs.version)
+        answer_store.save_answers(db, user_id, version, clean, commit=False)
+        if qs.home_question() is not None:
+            set_user_home(
+                db, user_id, qs.home_answer(clean), qs.home_jurisdiction(clean), commit=False
+            )
+        stored = profile_store.get_values(db, user_id)
+        for key, seed in seeds.items():
+            current = stored.get(key, {}).get("declared")
+            if current is not None and current.is_override:
+                declared[key] = {
+                    "status": "kept_override",
+                    "value": current.value,
+                    "weight": current.weight,
+                }
+            elif seed is None:
+                if current is not None:
+                    profile_store.clear_declared(db, user_id, key, commit=False)
+                declared[key] = {
+                    "status": "none" if current is None else "cleared",
+                    "value": None,
+                    "weight": None,
+                }
+            else:
+                value, weight = seed
+                same = (
+                    current is not None
+                    and math.isclose(current.value, value, abs_tol=1e-6)
+                    and math.isclose(current.weight, weight, abs_tol=1e-6)
+                )
+                if not same:
+                    profile_store.set_declared(db, user_id, key, value, weight, commit=False)
+                declared[key] = {
+                    "status": "unchanged" if same else "set",
+                    "value": value,
+                    "weight": weight,
+                }
+        if commit:
+            db.conn.commit()
+    except Exception:
+        if commit:
+            db.conn.rollback()
+        raise
+    home = qs.home_answer(clean)
+    return {
+        "version": version,
+        "home": None
+        if home is None
+        else {"name": home.name, "jurisdiction": qs.home_jurisdiction(clean)},
+        "declared": declared,
+    }

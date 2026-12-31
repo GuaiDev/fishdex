@@ -136,6 +136,44 @@ dialog::backdrop{ background:rgba(30,42,39,.45); }
 .connect-form details{ border-top:1px solid var(--line); padding-top:10px; display:flex; flex-direction:column; gap:10px; } .connect-form summary{ cursor:pointer; }
 .form-err{ color:var(--bad); min-height:1.2em; margin:0; }
 
+/* questionnaire: one question at a time, then an editable summary (signup and Account) */
+.qflow{ display:flex; flex-direction:column; gap:12px; }
+.qstep{ display:flex; flex-direction:column; gap:12px; }
+.qprompt{ font-size:21px; line-height:1.2; }
+.qprompt:focus{ outline:none; }
+.qflow .q-opts{ display:flex; flex-direction:column; gap:8px; }
+.qflow .q-opt,.qflow .pair-card,.qflow .pair-alt{ position:relative; flex-direction:row; align-items:center; gap:12px; min-height:48px; padding:10px 14px;
+  border:1px solid var(--line2); border-radius:16px; background:var(--sheet); font-size:15px; font-weight:500; cursor:pointer; }
+.qflow .q-opt:hover,.qflow .pair-card:hover,.qflow .pair-alt:hover{ background:#fff; }
+.qflow .q-opt.on,.qflow .pair-card.on,.qflow .pair-alt.on{ border-color:var(--accent); background:#fff; box-shadow:0 0 0 2px var(--accent) inset; }
+.qflow .q-opt input{ width:20px; height:20px; margin:0; accent-color:var(--accent); flex:none; }
+/* the pair's radios stay in the page for keyboards and screen readers, drawn by their card */
+.qflow .pair-card input,.qflow .pair-alt input{ position:absolute; opacity:0; inset:0; width:100%; height:100%; margin:0; cursor:pointer; }
+.qflow .pair-card:focus-within,.qflow .pair-alt:focus-within,.qflow .q-opt:focus-within{ outline:3px solid var(--accent); outline-offset:2px; }
+.pair{ display:flex; flex-direction:column; gap:10px; }
+.pair-cards{ display:grid; grid-template-columns:1fr; gap:10px; }
+.qflow .pair-card{ flex-direction:column; align-items:stretch; justify-content:center; min-height:84px; padding:16px; font-size:16px; line-height:1.3; }
+.pair-alts{ display:flex; gap:10px; }
+.qflow .pair-alt{ flex:1; justify-content:center; min-height:44px; font-size:14px; }
+.card-photo{ width:100%; aspect-ratio:3/2; object-fit:cover; border-radius:12px; display:block; }
+.card-credit{ font-size:11px; color:var(--ink2); }
+@media (min-width:560px){ .pair-cards{ grid-template-columns:1fr 1fr; } }
+.home{ display:flex; flex-direction:column; gap:10px; }
+.home-actions{ display:flex; gap:10px; flex-wrap:wrap; }
+.home-actions .btn,.qnav .btn{ min-height:44px; }
+.home-actions .btn.on{ border-color:var(--accent); box-shadow:0 0 0 2px var(--accent) inset; }
+.home-map{ height:240px; border:1px solid var(--line2); border-radius:16px; overflow:hidden; background:var(--line); }
+.qnav{ display:flex; justify-content:space-between; gap:12px; margin-top:4px; }
+.qnav .btn.primary{ min-width:120px; }
+.qsummary{ list-style:none; margin:0; padding:0; display:flex; flex-direction:column; border:1px solid var(--line2); border-radius:16px; background:var(--sheet); }
+.qsummary li{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 12px; padding:10px 14px; border-top:1px solid var(--line); align-items:center; }
+.qsummary li:first-child{ border-top:0; }
+.qs-title{ grid-column:1; font-size:12px; color:var(--ink2); letter-spacing:.04em; text-transform:uppercase; }
+.qs-answer{ grid-column:1; font-weight:500; overflow-wrap:anywhere; }
+.qsummary .link{ grid-column:2; grid-row:1 / span 2; min-height:44px; padding:0 4px; }
+.qsummary li:not(:has(.link)){ grid-template-columns:1fr; }
+@media (prefers-reduced-motion:reduce){ .qflow *{ transition:none; } }
+
 .chips{ scrollbar-width:none; } .chips::-webkit-scrollbar{ display:none; }
 .who button{ white-space:nowrap; }
 .chat-log{ scrollbar-width:thin; }

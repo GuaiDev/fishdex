@@ -100,15 +100,22 @@ def test_every_profile_route_needs_a_login(api):
 
 def test_declared_values_and_events_through_the_api_stay_with_their_user(api):
     c, ann, bob = api.client, api.ann, api.bob
+    # Sign-up seeds each account's declared style from its answers, so bob is not neutral;
+    # what matters is that ann's write leaves bob's reading exactly as it was.
+    bob_before = c.get("/profile", headers=bob["h"]).json()["orientation"]
     r = c.put("/profile/declared/orientation", json={"value": 0.9, "override": True},
               headers=ann["h"])  # fmt: skip
     assert r.status_code == 200, r.text
     assert c.post("/profile/concept-events", json={"term_id": "dam", "kind": "definition_opened"},
                   headers=ann["h"]).status_code == 201  # fmt: skip
     assert c.get("/profile", headers=ann["h"]).json()["orientation"]["value"] == 0.9
-    assert c.get("/profile", headers=bob["h"]).json()["orientation"]["value"] == 0.5
+    assert c.get("/profile", headers=bob["h"]).json()["orientation"] == bob_before
     assert store.event_counts(api.db, bob["id"]) == {}
+    # bob's delete removes bob's own seeded value (200) and cannot reach ann's override;
+    # a second delete finds nothing of his left (404)
+    assert c.delete("/profile/declared/orientation", headers=bob["h"]).status_code == 200
     assert c.delete("/profile/declared/orientation", headers=bob["h"]).status_code == 404
+    assert c.get("/profile", headers=ann["h"]).json()["orientation"]["value"] == 0.9
     assert c.delete("/profile/declared/orientation", headers=ann["h"]).status_code == 200
 
 

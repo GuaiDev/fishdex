@@ -60,9 +60,14 @@ def get_user_home(
 
 
 def set_user_home(
-    db: Database, user_id: int, home: Location | None, jurisdiction: JurisdictionCode
+    db: Database,
+    user_id: int,
+    home: Location | None,
+    jurisdiction: JurisdictionCode | None,
+    *,
+    commit: bool = True,
 ) -> None:
-    """Store a user's home point and jurisdiction."""
+    """Store a user's home point and jurisdiction; None for both clears the home."""
     db.execute(
         "UPDATE users SET home_name = ?, home_lat = ?, home_lng = ?, home_jurisdiction = ? "
         "WHERE id = ?",
@@ -74,4 +79,5 @@ def set_user_home(
             user_id,
         ],
     )
-    db.conn.commit()
+    if commit:
+        db.conn.commit()

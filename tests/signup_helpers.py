@@ -12,6 +12,6 @@ def redeem_test_user(db: Database, code: str, username: str, display_name: str =
         code,
         username,
         display_name,
-        questions=load_question_set(allow_stand_in=True),
+        questions=load_question_set(),
         answers=load_canned_answers()["regular"],
     )

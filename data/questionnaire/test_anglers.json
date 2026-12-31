@@ -1,0 +1,38 @@
+{
+  "_note": "Canned answers for `fishbot create-test-anglers`. They match the questions in questions.json by id and value; when that list changes, change these too (the command refuses answers that do not fit).",
+  "anglers": {
+    "regular": {
+      "starting_area": {"name": "Oakville, ON", "lat": 43.45, "lng": -79.68},
+      "water_access": ["shore"],
+      "transport": "car",
+      "travel_limit": "m30",
+      "outing_time": "h1_3",
+      "depth_or_breadth": "a",
+      "familiar_or_new": "a",
+      "size_interest": "a",
+      "small_fish": "not_sure"
+    },
+    "explorer": {
+      "starting_area": {"name": "Guelph, ON", "lat": 43.54, "lng": -80.25},
+      "water_access": ["shore", "wading", "paddlecraft"],
+      "transport": "car",
+      "travel_limit": "m60",
+      "outing_time": "h3_6",
+      "depth_or_breadth": "b",
+      "familiar_or_new": "b",
+      "size_interest": "not_sure",
+      "small_fish": "both"
+    },
+    "pond": {
+      "starting_area": {"name": "Burlington, ON", "lat": 43.33, "lng": -79.8},
+      "water_access": ["unknown"],
+      "transport": "unknown",
+      "travel_limit": "unknown",
+      "outing_time": "unknown",
+      "depth_or_breadth": "both",
+      "familiar_or_new": "both",
+      "size_interest": "b",
+      "small_fish": "b"
+    }
+  }
+}
