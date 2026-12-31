@@ -96,6 +96,19 @@ class SpecialHereBlock(BaseModel):
     radius_km: float
 
 
+class HistoricalBlock(BaseModel):
+    """Species whose only record here predates the card's cutoff year, kept apart.
+
+    Nothing is dropped: these are the same records, collapsed under their own
+    heading so they are not read as what is likely to be here today.
+    """
+
+    title: str
+    species: list[CardSpecies]
+    note: str
+    default_open: bool = False
+
+
 class MightFindBlock(BaseModel):
     title: str
     species: list[CardSpecies] = Field(default_factory=list)
@@ -105,6 +118,8 @@ class MightFindBlock(BaseModel):
     note: str | None = None  # why some recorded species are not shown
     radius_km: float
     default_open: bool = True
+    # Species with a dated record before the cutoff year, collapsed by default.
+    historical: HistoricalBlock | None = None
     # Species recorded clearly more often here than along the rest of the river.
     special_here: SpecialHereBlock | None = None
 
