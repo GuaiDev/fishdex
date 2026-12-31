@@ -395,6 +395,10 @@ export function initMap(root, { goto }) {
         mf.species.length ? h('ul', { class: 'species' }, mf.species.map(speciesRow))
           : h('p', { class: 'muted' }, mf.empty_text || 'No species on record here.'),
         mf.more_text ? h('p', { class: 'muted small' }, mf.more_text) : null,
+        mf.historical ? h('details', { class: 'historical', open: mf.historical.default_open || null },
+          h('summary', null, `${mf.historical.title} · ${mf.historical.species.length}`),
+          h('p', { class: 'muted small' }, mf.historical.note),
+          h('ul', { class: 'species' }, mf.historical.species.map(speciesRow))) : null,
         mf.note ? h('p', { class: 'muted small' }, mf.note) : null,
         h('p', { class: 'caveat' }, mf.caveat))),
       c.new_to_you ? block(`${c.new_to_you.title} · ${c.new_to_you.count}`, c.new_to_you.default_open, h('div', null,

@@ -61,6 +61,7 @@ from src.models.spot_card import (
     GeneralReasoning,
     GettingThereBlock,
     GlossaryTerm,
+    HistoricalBlock,
     MightFindBlock,
     NewToYouBlock,
     SpecialHereBlock,
@@ -81,6 +82,10 @@ if TYPE_CHECKING:
 # impossible to miss, because for a species that may no longer be present the
 # date is the only honest signal we have.
 _STALE_YEARS = 10
+# Records dated before this year go under a collapsed "Historical records" group
+# on the spot card instead of in the main list. Undated records are not historical.
+# Region-generic: one value for every jurisdiction.
+HISTORICAL_BEFORE_YEAR = 1980
 _STATUS_UNVERIFIED = "status not yet verified against an official list"
 
 
@@ -702,6 +707,14 @@ ACCESS_NOT_FETCHED = (
     "so this says nothing about whether there are any."
 )
 OLDER_RECORD = "Older record"
+HISTORICAL_TITLE = "Historical records"
+HISTORICAL_NOTE = (
+    "Recorded here before {year}. These fish may no longer be here; the date is the "
+    "only evidence we have."
+)
+ONLY_HISTORICAL = (
+    "No records from {year} or later within {radius} km. Older records are listed below."
+)
 UNVERIFIED_ALWAYS = "Fishing rules and permission to cross private land are not checked here."
 UNVERIFIED_OSM = (
     "Parking, trails, launches and road crossings come from OpenStreetMap, which "
@@ -980,11 +993,26 @@ def _rank(rows: list[_Species]) -> list[_Species]:
     return rows
 
 
+def _record_year(date_text: str | None) -> int | None:
+    """The year a record is dated, or None when it has no readable year."""
+    year = (date_text or "")[:4]
+    return int(year) if year.isdigit() else None
+
+
+def _is_historical(line: CardSpecies) -> bool:
+    year = _record_year(line.date)
+    return year is not None and year < HISTORICAL_BEFORE_YEAR
+
+
 def _might_find(c: _CardInputs) -> MightFindBlock:
-    top = c.shown[:TOP_SPECIES]
-    left = len(c.shown) - len(top)
+    recent = [s for s in c.shown if not _is_historical(s)]
+    old = [s for s in c.shown if _is_historical(s)]
+    top = recent[:TOP_SPECIES]
+    left = len(recent) - len(top)
     empty = None
-    if not c.shown:
+    if old and not recent:
+        empty = ONLY_HISTORICAL.format(year=HISTORICAL_BEFORE_YEAR, radius=c.radius)
+    elif not c.shown:
         reason = c.ctx.records.empty_reason if c.ctx and c.ctx.records else None
         if c.status_missing:
             empty = STATUS_MISSING_MESSAGE
@@ -1011,6 +1039,15 @@ def _might_find(c: _CardInputs) -> MightFindBlock:
         empty_text=empty,
         note=" ".join(notes) or None,
         radius_km=c.radius_km,
+        historical=(
+            HistoricalBlock(
+                title=HISTORICAL_TITLE,
+                species=old,
+                note=HISTORICAL_NOTE.format(year=HISTORICAL_BEFORE_YEAR),
+            )
+            if old
+            else None
+        ),
         # Not shown when the care message is: a protected species nearby replaces
         # everything else on the card, and the share of the rest would only hint at it.
         special_here=None if c.n_protected or c.status_missing else _special_block(c),

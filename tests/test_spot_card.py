@@ -143,7 +143,7 @@ def gbif(db, scientific, common, when, near=(43.5, -79.6), **extra):
                 taxon_key=1,
                 lat=near[0] - 0.003,
                 lng=near[1] - 0.003,
-                observed_on=date.fromisoformat(when),
+                observed_on=date.fromisoformat(when) if when else None,
                 dataset_name="Fish Atlas",
                 basis_of_record="HUMAN_OBSERVATION",
                 jurisdiction="CA-ON",
@@ -434,6 +434,50 @@ def test_a_survey_record_is_cited_even_when_a_newer_photo_exists(db):
     assert fish.evidence == "survey"
     assert fish.date == "2015-05-05"
     assert fish.note == "Older record"
+
+
+# GBIF, not iNaturalist: describe() windows iNaturalist to ten years, so a record
+# from the 1900s only ever reaches a card from GBIF or a survey.
+def test_a_record_is_historical_from_1979_but_not_from_1980(db):
+    gbif(db, "Species a", "Fish Nineteen Seventy Nine", "1979-12-31")
+    gbif(db, "Species b", "Fish Nineteen Eighty", "1980-01-01")
+    block = build_spot_card(db, junction()).might_find
+    assert render.HISTORICAL_BEFORE_YEAR == 1980
+    assert [s.name for s in block.species] == ["Fish Nineteen Eighty"]
+    assert block.historical is not None
+    assert [s.name for s in block.historical.species] == ["Fish Nineteen Seventy Nine"]
+    assert block.historical.title == "Historical records"
+    assert block.historical.default_open is False
+    assert block.more_text is None
+
+
+def test_historical_items_keep_their_date_and_older_record_label(db):
+    gbif(db, "Species a", "Old Fish", "1915-06-01")
+    fish = build_spot_card(db, junction()).might_find.historical.species[0]
+    assert (fish.date, fish.note) == ("1915-06-01", "Older record")
+
+
+def test_an_undated_record_stays_in_the_main_list(db):
+    gbif(db, "Species a", "Undated Fish", None)
+    gbif(db, "Species b", "Ancient Fish", "1912-01-01")
+    block = build_spot_card(db, junction()).might_find
+    assert [s.name for s in block.species] == ["Undated Fish"]
+    assert [s.name for s in block.historical.species] == ["Ancient Fish"]
+
+
+def test_a_card_with_only_historical_records_lists_them_only_under_the_heading(db):
+    gbif(db, "Species a", "Old Fish A", "1915-06-01")
+    gbif(db, "Species b", "Old Fish B", "1961-06-01")
+    block = build_spot_card(db, junction()).might_find
+    assert block.species == []
+    assert block.more_text is None
+    assert "No records from 1980 or later" in block.empty_text
+    assert {s.name for s in block.historical.species} == {"Old Fish A", "Old Fish B"}
+
+
+def test_a_card_with_no_historical_records_has_no_group(db):
+    gbif(db, "Species a", "Recent Fish", "2024-06-03")
+    assert build_spot_card(db, junction()).might_find.historical is None
 
 
 def test_fuzzed_records_are_not_within_two_km(db):
