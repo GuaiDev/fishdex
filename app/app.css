@@ -268,3 +268,14 @@ ul.cond li{ padding:8px 0; border-top:1px solid var(--line); }
 ul.cond li.stale .num{ color:var(--ink2); text-decoration:line-through; text-decoration-color:var(--sand); }
 .tag.stale-tag{ background:#F1E6CC; color:#7A5E22; margin-left:0; }
 .panel .x{ min-width:44px; min-height:44px; }
+
+/* photo import: choose past photos, review each, then save */
+.photo-import{ display:flex; flex-direction:column; gap:12px; }
+.import-list{ display:flex; flex-direction:column; gap:12px; }
+.import-card{ display:flex; gap:12px; align-items:flex-start; padding:12px; border:1px solid var(--line2); border-radius:14px; background:#fff; }
+.import-thumb{ width:96px; height:72px; object-fit:cover; border-radius:10px; background:var(--line); flex:none; }
+.import-card fieldset{ border:0; padding:0; margin:0; display:flex; flex-direction:column; gap:6px; } .import-card legend{ font-weight:600; padding:0; }
+.import-detail{ display:flex; flex-direction:column; gap:8px; margin-top:8px; }
+.import-detail label{ display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:600; }
+.import-detail select,.import-detail input[type=text]{ font:inherit; font-weight:400; padding:8px 10px; border:1px solid var(--line2); border-radius:10px; background:#fff; }
+.photo-import .q-opt{ display:flex; flex-direction:row; align-items:center; gap:10px; min-height:44px; }

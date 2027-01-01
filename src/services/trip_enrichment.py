@@ -11,6 +11,7 @@ from sqlite_utils import Database
 
 from src import llm
 from src.models.behavioral_insight import BehavioralInsight
+from src.storage.angler_profile import current_sessions_clause
 from src.storage.insights import (
     _haversine_km,
     _row_to_insight,
@@ -392,13 +393,13 @@ def _get_all_stops_summary(db: Database, *, user_id: int) -> list[dict]:
     """
     rows = list(
         db.execute(
-            """
+            f"""
         SELECT st.location_name, st.location_text, st.species_caught,
                st.was_productive, st.technique, st.lat, st.lng,
                s.date, s.date_approx
         FROM stops st
         JOIN sessions s ON st.session_id = s.id
-        WHERE st.user_id = ?
+        WHERE st.user_id = ?{current_sessions_clause(db, "s")}
         ORDER BY s.date DESC, st.id DESC
     """,
             [user_id],
@@ -566,7 +567,8 @@ def detect_proactive_patterns(
     """
     try:
         session_count = db.execute(
-            "SELECT COUNT(*) FROM sessions WHERE user_id = ?", [user_id]
+            f"SELECT COUNT(*) FROM sessions WHERE user_id = ?{current_sessions_clause(db)}",
+            [user_id],
         ).fetchone()[0]
     except Exception:
         return None

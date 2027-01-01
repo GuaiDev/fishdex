@@ -18,6 +18,7 @@ personal_bests parsed_trips api_usage chat_sessions chat_messages angler_context
 segment_synthesis tool_usage session_conditions users invite_codes user_sessions
 daily_usage user_patterns pins pin_links pin_recalled_visits weed_reports llm_usage
 ingest_runs schema_migrations sqlite_sequence questionnaire_answers feedback
+photo_import_batches photo_import_items
 """.split()
 )
 CORPUS_TABLES = frozenset(
@@ -185,6 +186,8 @@ def user_photo_files(db: Database, user_id: int, photos_dir: Path) -> list[Path]
         ("catches", "photo_path"),
         ("catches", "photo_url"),
         ("stops", "photo_url"),
+        ("photo_import_items", "photo_path"),
+        ("photo_import_items", "photo_url"),
     ):
         if table not in db.table_names():
             continue
@@ -238,6 +241,7 @@ EXPORT_SECTIONS = {
     "pins": ("pins", "pin_links", "pin_recalled_visits"),
     "chat": ("chat_sessions", "chat_messages"),
     "feedback": ("feedback",),
+    "photo_import": ("photo_import_batches", "photo_import_items"),
 }
 
 

@@ -2285,6 +2285,72 @@ def migrate_sessions_reflection(db: Database) -> None:
     db.conn.commit()
 
 
+def migrate_photo_import(db: Database) -> None:
+    """Create the photo-import batch and item tables and the columns that mark history.
+
+    Idempotent. Nothing is backfilled: every existing session is an ordinary trip
+    (sessions.origin NULL). There are deliberately no foreign keys or CHECK
+    constraints here: owner scoping is by user_id on every row, and a cascade
+    between two anglers' rows must never be possible.
+    """
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS photo_import_batches (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            state TEXT NOT NULL DEFAULT 'open',
+            processing_mode TEXT NOT NULL DEFAULT 'manual',
+            use_location INTEGER NOT NULL DEFAULT 0,
+            consent_version TEXT NOT NULL DEFAULT '',
+            jurisdiction TEXT,
+            session_id INTEGER,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            finished_at TEXT
+        )
+    """)
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS photo_import_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            batch_id INTEGER NOT NULL,
+            user_id INTEGER NOT NULL,
+            state TEXT NOT NULL DEFAULT 'review',
+            sha256 TEXT,
+            photo_path TEXT,
+            photo_url TEXT,
+            taken_at TEXT,
+            taken_date TEXT,
+            utc_offset TEXT,
+            lat REAL,
+            lng REAL,
+            suggestion_state TEXT NOT NULL DEFAULT 'manual',
+            shows_fish INTEGER,
+            suggestion TEXT,
+            duplicate_of INTEGER,
+            catch_id INTEGER,
+            error TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+    """)
+    db.execute("CREATE INDEX IF NOT EXISTS idx_import_items_batch ON photo_import_items(batch_id)")
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_import_items_user_sha "
+        "ON photo_import_items(user_id, sha256)"
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_import_batches_user ON photo_import_batches(user_id)"
+    )
+    if "sessions" in db.table_names() and "origin" not in {c.name for c in db["sessions"].columns}:
+        db.execute("ALTER TABLE sessions ADD COLUMN origin TEXT")
+    if "catches" in db.table_names():
+        have = {c.name for c in db["catches"].columns}
+        for name in ("capture_date", "date_precision", "import_item_id"):
+            if name not in have:
+                db.execute(
+                    f"ALTER TABLE catches ADD COLUMN {name} "
+                    f"{'INTEGER' if name == 'import_item_id' else 'TEXT'}"
+                )
+    db.conn.commit()
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "baseline_schema", _create_baseline_schema),
     Migration(2, "catches_species_confirmation", migrate_catches_species_confirmation),
@@ -2328,6 +2394,7 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(36, "feedback", migrate_feedback),
     Migration(37, "sessions_reflection", migrate_sessions_reflection),
     Migration(38, "questionnaire_presented_order", migrate_questionnaire_presented_order),
+    Migration(39, "photo_import", migrate_photo_import),
 )
 
 assert [m.version for m in MIGRATIONS] == list(range(1, len(MIGRATIONS) + 1))

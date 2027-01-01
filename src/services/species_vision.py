@@ -44,6 +44,7 @@ def suggest_species_from_photo(
         "screened": bool,           # False only on a hard failure (no API response)
         "candidates": [{"species": str, "confidence": "high"/"medium"/"low"}, ...],
         "unresolved": bool,         # True if nothing resolvable — never force a guess
+        "shows_fish": bool | None,  # the model's read on whether a fish is pictured; None = unsure
         "note": str | None,        # brief reasoning from the model
       }
     """
@@ -70,6 +71,7 @@ Respond with ONLY valid JSON, no other text, in this exact shape:
     {{"species": "<exact name from the list above>", "confidence": "high", "medium", or "low"}}
   ],
   "unresolved": true or false,
+  "shows_fish": true, false, or "unsure",
   "note": "brief reasoning — distinguishing features seen, or why it's uncertain"
 }}
 
@@ -106,6 +108,7 @@ to any candidate with at least low confidence, return "candidates": [] and "unre
             raw = parts[1].lstrip("json").strip() if len(parts) > 1 else raw
         parsed = json.loads(raw)
 
+        shows_fish = parsed.get("shows_fish")
         candidate_set = {s.lower() for s in candidate_species}
         candidates = [
             {"species": c["species"], "confidence": c.get("confidence", "low")}
@@ -117,6 +120,7 @@ to any candidate with at least low confidence, return "candidates": [] and "unre
             "screened": True,
             "candidates": candidates,
             "unresolved": bool(parsed.get("unresolved")) or not candidates,
+            "shows_fish": shows_fish if isinstance(shows_fish, bool) else None,
             "note": parsed.get("note"),
         }
     except Exception as e:

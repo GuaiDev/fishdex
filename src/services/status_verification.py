@@ -37,10 +37,16 @@ logger = logging.getLogger(__name__)
 # Statuses the registries actually issue. Anything else is rejected rather than
 # stored — a typo silently becoming an unrecognised status would clear the SAR
 # flag by accident.
-VALID_STATUSES = frozenset({
-    "Not at Risk", "Special Concern", "Threatened",
-    "Endangered", "Extirpated", "No Status",
-})
+VALID_STATUSES = frozenset(
+    {
+        "Not at Risk",
+        "Special Concern",
+        "Threatened",
+        "Endangered",
+        "Extirpated",
+        "No Status",
+    }
+)
 
 
 _NAME_FIELDS = ("scientific_name", "species", "common_name")
@@ -88,9 +94,7 @@ def load_registry_file(path: Path) -> dict[str, dict]:
                 # Two registry rows claiming the same name is a problem with the
                 # export, and silently keeping the last one is how a wrong status
                 # gets stamped 'verified'.
-                logger.warning(
-                    "Registry contains two entries for %r; keeping the first", key
-                )
+                logger.warning("Registry contains two entries for %r; keeping the first", key)
                 continue
             out[key] = row
     return out
@@ -205,12 +209,14 @@ def apply_verified_statuses(
         # Risk" and a 2023 one are not the same reassurance. Cleared when the
         # export is silent, for the same reason the statuses are — a stale
         # assessment date under a fresh citation is a false attribution.
-        updates.update({
-            "status_source": source,
-            "status_source_url": source_url,
-            "status_last_checked_at": now,
-            "status_assessed_on": (entry.get("assessment_date") or "").strip() or None,
-        })
+        updates.update(
+            {
+                "status_source": source,
+                "status_source_url": source_url,
+                "status_last_checked_at": now,
+                "status_assessed_on": (entry.get("assessment_date") or "").strip() or None,
+            }
+        )
         db["species_ranges"].update(row["species"], updates)
         verified += 1
         if cleared:

@@ -12,6 +12,7 @@ from datetime import datetime
 from sqlite_utils.db import Database
 
 from src.services.trip_parser import parse_trip_from_text
+from src.storage.angler_profile import current_sessions_clause
 from src.storage.catches import insert_catch, update_personal_best_if_higher
 from src.storage.trips import get_parsed_trips, insert_parsed_trip
 
@@ -748,10 +749,19 @@ def get_trip_summary(db: Database, *, user_id: int) -> str:
     n_sessions = 0
 
     if has_stops:
-        stops = list(db["stops"].rows_where("user_id = ?", [user_id]))
+        current = current_sessions_clause(db)
+        stops = [
+            dict(zip(("species_caught", "location_name", "location_text"), r, strict=True))
+            for r in db.execute(
+                "SELECT st.species_caught, st.location_name, st.location_text "
+                "FROM stops st LEFT JOIN sessions s ON st.session_id = s.id "
+                f"WHERE st.user_id = ?{current_sessions_clause(db, 's')}",
+                [user_id],
+            ).fetchall()
+        ]
         n_stops = len(stops)
         n_sessions = db.execute(
-            "SELECT COUNT(*) FROM sessions WHERE user_id = ?", [user_id]
+            f"SELECT COUNT(*) FROM sessions WHERE user_id = ?{current}", [user_id]
         ).fetchone()[0]
         for stop in stops:
             species = json.loads(stop.get("species_caught") or "[]")
@@ -764,7 +774,7 @@ def get_trip_summary(db: Database, *, user_id: int) -> str:
 
         session_dates = list(
             db.execute(
-                "SELECT date FROM sessions WHERE date IS NOT NULL AND user_id = ?",
+                f"SELECT date FROM sessions WHERE date IS NOT NULL AND user_id = ?{current}",
                 [user_id],
             ).fetchall()
         )

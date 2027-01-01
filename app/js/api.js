@@ -71,7 +71,7 @@ export function cleanToken(t) {
 const authListeners = new Set();
 export const onAuthNeeded = (fn) => authListeners.add(fn);
 
-async function request(path, { method = 'GET', body, form, signal, token, base, blob = false } = {}) {
+async function request(path, { method = 'GET', body, form, signal, token, base, blob = false, keepalive = false } = {}) {
   const useBase = base || conn.base;
   const useToken = token !== undefined ? token : conn.token;
   const headers = {};
@@ -80,7 +80,7 @@ async function request(path, { method = 'GET', body, form, signal, token, base, 
   let res;
   try {
     res = await fetch(useBase + path, {
-      method, headers, signal, body: form || (body !== undefined ? JSON.stringify(body) : undefined),
+      method, headers, signal, keepalive, body: form || (body !== undefined ? JSON.stringify(body) : undefined),
     });
   } catch (e) {
     if (e.name === 'AbortError') throw e;
@@ -199,3 +199,19 @@ export const linkStop = (pinId, stopId) =>
   request(`/pins/${pinId}/links`, { method: 'POST', body: { stop_id: stopId } });
 export const unlinkStop = (pinId, stopId) =>
   request(`/pins/${pinId}/links/${stopId}`, { method: 'DELETE' });
+
+// ── Start a collection from photos the person chose. One photo per request. ──
+export const startPhotoImport = ({ useAi, useLocation }) =>
+  request('/photo-import/batches', { method: 'POST', body: { agreed: true, use_ai: !!useAi, use_location: !!useLocation } });
+
+export function uploadImportPhoto(batchId, file, signal) {
+  const form = new FormData();
+  form.append('photo', file, file.name || 'photo.jpg');
+  return request(`/photo-import/batches/${encodeURIComponent(batchId)}/photos`, { method: 'POST', form, signal });
+}
+
+export const photoImport = (batchId) => request(`/photo-import/batches/${encodeURIComponent(batchId)}`);
+export const commitPhotoImport = (batchId, decisions) =>
+  request(`/photo-import/batches/${encodeURIComponent(batchId)}/commit`, { method: 'POST', body: { decisions } });
+export const cancelPhotoImport = (batchId, { keepalive = false } = {}) =>
+  request(`/photo-import/batches/${encodeURIComponent(batchId)}/cancel`, { method: 'POST', keepalive });

@@ -2,6 +2,7 @@
 import * as api from './api.js';
 import { h, clear } from './util.js';
 import { renderQuestionnaire, describeAnswer, isAnswered } from './onboard.js';
+import { renderPhotoImport, OFFER_TEXT } from './photoimport.js';
 
 const DIALS = [
   ['orientation', 'Fishing style', 'Specialist', 'Lifelist'],
@@ -61,7 +62,15 @@ export function initAccount(root, { connect }) {
         if (e.status !== 401) notice.textContent = e.message;
       } finally { signout.disabled = false; }
     } }, 'Sign out');
-    body.append(identity, h('h3', null, 'Your answers'), answers, h('h3', null, 'Your fishing style'), style, signout);
+    const past = h('div', null);
+    const startImport = () => {
+      const flow = renderPhotoImport(api, { onDone: ({ saved }) => { if (saved) pendingNotice = `Saved ${saved} past ${saved === 1 ? 'catch' : 'catches'} to your collection.`; refresh(); } });
+      clear(past).append(flow.el);
+    };
+    past.append(h('p', { class: 'muted small' }, OFFER_TEXT.chooses),
+      h('button', { type: 'button', class: 'btn', onclick: startImport }, 'Add past catches from photos'));
+    body.append(identity, h('h3', null, 'Your answers'), answers, h('h3', null, 'Past catches'), past,
+      h('h3', null, 'Your fishing style'), style, signout);
     if (pendingNotice) { notice.textContent = pendingNotice; pendingNotice = ''; }
     // One failed section must not hide the sign-out button or the other section.
     await Promise.all([

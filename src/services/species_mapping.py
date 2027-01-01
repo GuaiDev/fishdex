@@ -15,7 +15,6 @@ COMMON_TO_SCIENTIFIC = {
     "rainbow darter": "Etheostoma caeruleum",
     "rock bass": "Ambloplites rupestris",
     "smallmouth bass": "Micropterus dolomieu",
-
     # High-priority targets for future models
     "channel catfish": "Ictalurus punctatus",
     "common carp": "Cyprinus carpio",
@@ -48,7 +47,6 @@ COMMON_TO_SCIENTIFIC = {
     "lake trout": "Salvelinus namaycush",
     "chinook salmon": "Oncorhynchus tshawytscha",
     "coho salmon": "Oncorhynchus kisutch",
-
     # Microfishing targets
     "fantail darter": "Etheostoma flabellare",
     "johnny darter": "Etheostoma nigrum",

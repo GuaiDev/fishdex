@@ -5,6 +5,8 @@ or photo list is an uncapped bill. Limits are constants, not env settings, so a 
 cannot quietly lift them.
 """
 
+import re
+
 from fastapi import HTTPException
 
 from src.services.photo_storage import MAX_PHOTO_BYTES
@@ -22,6 +24,9 @@ PHOTO_COST = 2
 MAX_JSON_BODY_BYTES = 256 * 1024
 # Room for the most photos allowed at full size, plus the text fields.
 MAX_MULTIPART_BODY_BYTES = MAX_PHOTOS * MAX_PHOTO_BYTES + 1024 * 1024
+# A photo-import upload carries exactly one photo.
+MAX_IMPORT_PHOTO_BODY_BYTES = MAX_PHOTO_BYTES + 1024 * 1024
+_IMPORT_PHOTO_PATH = re.compile(r"^/photo-import/batches/\d+/photos$")
 
 _HISTORY_ROLES = {"user", "assistant"}
 
@@ -85,7 +90,10 @@ class BodySizeLimitMiddleware:
         if (
             scope["type"] != "http"
             or scope["method"] in ("GET", "HEAD", "OPTIONS")
-            or scope["path"] not in ("/chat", "/log-trip", "/log-trip/photo")
+            or (
+                scope["path"] not in ("/chat", "/log-trip", "/log-trip/photo")
+                and not _IMPORT_PHOTO_PATH.match(scope["path"])
+            )
         ):
             await self.app(scope, receive, send)
             return
@@ -93,6 +101,8 @@ class BodySizeLimitMiddleware:
         headers = {k.lower(): v for k, v in scope["headers"]}
         multipart = headers.get(b"content-type", b"").startswith(b"multipart/form-data")
         limit = self.multipart_limit if multipart else self.json_limit
+        if _IMPORT_PHOTO_PATH.match(scope["path"]):
+            limit = min(limit, MAX_IMPORT_PHOTO_BODY_BYTES)
 
         try:
             declared = int(headers.get(b"content-length", b"0"))

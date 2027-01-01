@@ -51,26 +51,30 @@ def insert_catch(
     logging UI's primary field), distinct from created_at, which is fixed to
     whenever the whole session's INSERT transaction runs at submit time.
     """
-    return db["catches"].insert(
-        {
-            "stop_id": stop_id,
-            "session_id": session_id,
-            "user_id": user_id,
-            "species": species,
-            "count": count,
-            "biggest_size": biggest_size,
-            "biggest_size_cm": biggest_size_cm,
-            "bait": bait,
-            "photo_path": photo_path,
-            "photo_url": photo_url,
-            "photo_lat": photo_lat,
-            "photo_lng": photo_lng,
-            "photo_taken_at": photo_taken_at,
-            "caught_at": caught_at,
-            "species_confirmed": int(species_confirmed),
-            "suggested_species": json.dumps(suggested_species) if suggested_species else None,
-        }
-    ).last_pk  # type: ignore[return-value]
+    return (
+        db["catches"]
+        .insert(
+            {
+                "stop_id": stop_id,
+                "session_id": session_id,
+                "user_id": user_id,
+                "species": species,
+                "count": count,
+                "biggest_size": biggest_size,
+                "biggest_size_cm": biggest_size_cm,
+                "bait": bait,
+                "photo_path": photo_path,
+                "photo_url": photo_url,
+                "photo_lat": photo_lat,
+                "photo_lng": photo_lng,
+                "photo_taken_at": photo_taken_at,
+                "caught_at": caught_at,
+                "species_confirmed": int(species_confirmed),
+                "suggested_species": json.dumps(suggested_species) if suggested_species else None,
+            }
+        )
+        .last_pk
+    )  # type: ignore[return-value]
 
 
 def get_personal_best(db: Database, user_id: int, species: str) -> float | None:
@@ -81,10 +85,12 @@ def get_personal_best(db: Database, user_id: int, species: str) -> float | None:
     if not key:
         return None
     row = next(
-        iter(db.execute(
-            "SELECT best_size_cm FROM personal_bests WHERE user_id = ? AND species = ?",
-            [user_id, key],
-        ).fetchall()),
+        iter(
+            db.execute(
+                "SELECT best_size_cm FROM personal_bests WHERE user_id = ? AND species = ?",
+                [user_id, key],
+            ).fetchall()
+        ),
         None,
     )
     return row[0] if row else None
@@ -192,11 +198,7 @@ def confirm_catch_species(
 
 
 def get_catches_for_session(db: Database, session_id: int) -> list[dict[str, Any]]:
-    return list(
-        db["catches"].rows_where(
-            "session_id = ?", [session_id], order_by="id"
-        )
-    )
+    return list(db["catches"].rows_where("session_id = ?", [session_id], order_by="id"))
 
 
 def get_catches_for_sessions(
