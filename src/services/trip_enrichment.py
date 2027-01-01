@@ -393,13 +393,13 @@ def _get_all_stops_summary(db: Database, *, user_id: int) -> list[dict]:
     """
     rows = list(
         db.execute(
-            """
+            f"""
         SELECT st.location_name, st.location_text, st.species_caught,
                st.was_productive, st.technique, st.lat, st.lng,
                s.date, s.date_approx
         FROM stops st
         JOIN sessions s ON st.session_id = s.id
-        WHERE st.user_id = ?
+        WHERE st.user_id = ?{current_sessions_clause(db, "s")}
         ORDER BY s.date DESC, st.id DESC
     """,
             [user_id],

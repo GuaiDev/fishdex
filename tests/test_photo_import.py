@@ -348,6 +348,9 @@ def test_imported_catches_are_historical_evidence_not_current_activity(world):
     assert (layer.total_sessions, layer.total_stops, layer.blank_rate) == (0, 0, None)
     assert "Creek Chub" not in get_trip_summary(db, user_id=uid)
     assert "2019" not in get_trip_summary(db, user_id=uid)
+    from src.services.trip_enrichment import _get_all_stops_summary
+
+    assert _get_all_stops_summary(db, user_id=uid) == []
     assert detect_proactive_patterns(db, current_session_stops=[], user_id=uid) is None
     assert client.get("/sessions", headers=world["head"]).json()["sessions"] == []  # not a trip
     creek = client.get("/fishdex", headers=world["head"]).json()["caughtSpecies"][0]
