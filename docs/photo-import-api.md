@@ -21,8 +21,9 @@ outcome), one catch per photo with `capture_date`/`date_precision` and `import_i
 count, length or bait is ever guessed. Coordinates go on the catch only when the angler
 opted in and ticked keep-location; they are never placed on a stop or the map.
 
-Imported sessions are historical evidence: excluded from the derived style layer
-(`context/profile.py::_sessions`), from `sessions_since`, and from `GET /sessions`. In
+Imported sessions are historical evidence: session and stop counts that describe how the
+angler fishes now (derived user layer, pattern detection, `sessions_since`, `GET /sessions`)
+exclude them through `storage/angler_profile.py::current_sessions_clause`. In
 `GET /fishdex` an imported-only species has `isNewFind: false` and
 `firstPhotographedInImport: true`; copy must say "first photographed in your imported
 records", never "first-ever catch".
@@ -32,8 +33,10 @@ records", never "first-ever catch".
 - **Quota:** each AI-suggested photo spends `PHOTO_COST` units of the daily budget, so one full
   batch of 20 is 40 units against the default limit. A separate import allowance needs
   measured image sizes, provider tokens and cost first; no number is set.
-- **Retention:** copies of photos the angler keeps are stored like any catch photo. Abandoned
-  open batches are not yet expired automatically, and provider retention is not documented.
+- **Retention:** copies of photos the angler keeps are stored like any catch photo. The client
+  cancels the batch when the dialog closes and, best effort, on page hide. A batch abandoned in a
+  way the browser cannot report (crash, lost connection) stays until the operator removes it;
+  there is no server-side expiry, and provider retention is not documented.
 - Undo of a committed batch; region choice for out-of-area history (the pool is the angler's
   home jurisdiction); grouping photos into real trips; an on-device fish detector; HEIC EXIF
   is read through Pillow but has no fixture.
