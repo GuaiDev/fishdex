@@ -44,9 +44,9 @@ def query_observations(
         pattern = f"%{species_filter.lower()}%"
         params += [pattern, pattern]
 
-    total: int = db.execute(
-        f"SELECT COUNT(*) FROM observations WHERE {where}", params
-    ).fetchone()[0]
+    total: int = db.execute(f"SELECT COUNT(*) FROM observations WHERE {where}", params).fetchone()[
+        0
+    ]
 
     cursor = db.execute(
         f"SELECT * FROM observations WHERE {where} ORDER BY observed_on DESC LIMIT ?",

@@ -338,11 +338,7 @@ def _sessions(db: Database, user_id: int) -> list[_Session]:
             ).fetchall()
         )
     # Photo imports are historical evidence, not how this angler fishes now.
-    current = (
-        " AND s.origin IS NOT 'photo_import'"
-        if "origin" in {c.name for c in db["sessions"].columns}
-        else ""
-    )
+    current = store.current_sessions_clause(db, "s")
     rows = db.execute(
         "SELECT s.id, s.date, s.date_approx, s.created_at, st.id, st.lat, st.lng, "
         "       st.ohn_segment_id, COALESCE(st.location_name, st.location_text) "

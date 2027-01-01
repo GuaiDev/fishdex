@@ -687,8 +687,7 @@ def _compute_confluence_features(
         s.add(v)
 
     is_confluence = {
-        ogf_id: bool(nodes & confluence_nodes)
-        for ogf_id, nodes in ogf_to_nodes.items()
+        ogf_id: bool(nodes & confluence_nodes) for ogf_id, nodes in ogf_to_nodes.items()
     }
 
     if not confluence_nodes:
@@ -702,9 +701,7 @@ def _compute_confluence_features(
         conf_lats.append(float(parts[1]))
 
     # Scale to km so the KDTree distance is in km
-    conf_coords = np.array(
-        [[lat * 111.0, lng * 80.5] for lat, lng in zip(conf_lats, conf_lngs)]
-    )
+    conf_coords = np.array([[lat * 111.0, lng * 80.5] for lat, lng in zip(conf_lats, conf_lngs)])
     tree = cKDTree(conf_coords)
 
     ogf_ids = list(centroids.keys())

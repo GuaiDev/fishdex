@@ -152,12 +152,13 @@ function showOnboarding(dlg, err, { apiBase, code, username, questions }) {
 // account is already made and signed in, so nothing here can block signup. Leaving by any
 // route, including Escape, reloads into the signed-in app.
 function showPhotoOffer(dlg) {
-  dlg.addEventListener('close', () => location.reload(), { once: true });
   try {
     const flow = renderPhotoImport(api, { onDone: () => dlg.close() });
+    dlg.addEventListener('close', () => { flow.abandon(); location.reload(); }, { once: true });
     clear(dlg).append(h('div', { class: 'connect-form onboarding' }, h('p', { class: 'kicker' }, 'FishDex'), flow.el));
   } catch (e) {
     dlg.close();
+    location.reload();
   }
 }
 

@@ -198,16 +198,21 @@ def event_counts(db: Database, user_id: int) -> dict[tuple[str, str], tuple[int,
     return out
 
 
+def current_sessions_clause(db: Database, alias: str = "") -> str:
+    """SQL fragment keeping photo imports out of counts of how the angler fishes now."""
+    if "sessions" not in db.table_names():
+        return ""
+    if "origin" not in {c.name for c in db["sessions"].columns}:
+        return ""
+    prefix = f"{alias}." if alias else ""
+    return f" AND {prefix}origin IS NOT 'photo_import'"
+
+
 def sessions_since(db: Database, user_id: int, since: str | None) -> int:
     """Sessions this user logged after a timestamp — how far a declared value has faded."""
     if since is None or "sessions" not in db.table_names():
         return 0
-    # A photo import is not a session fished since the answer was given.
-    current = (
-        " AND origin IS NOT 'photo_import'"
-        if "origin" in {c.name for c in db["sessions"].columns}
-        else ""
-    )
+    current = current_sessions_clause(db)
     row = db.execute(
         f"SELECT COUNT(*) FROM sessions WHERE user_id = ? AND created_at > ?{current}",
         [user_id, since.replace("T", " ")[:19]],

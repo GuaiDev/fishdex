@@ -31,6 +31,7 @@ from src.models.context import (
     UserLayer,
 )
 from src.services.context.profile import derive_profile
+from src.storage.angler_profile import current_sessions_clause
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +60,7 @@ def build_user_layer(db: Database, *, user_id: int) -> UserLayer:
             "SELECT st.species_caught, st.was_productive, st.technique, st.gear, "
             "       st.water_clarity, st.water_level, st.location_name, s.date "
             "FROM stops st JOIN sessions s ON st.session_id = s.id "
-            "WHERE st.user_id = ?",
+            f"WHERE st.user_id = ?{current_sessions_clause(db, 's')}",
             [user_id],
         ).fetchall()
     )
@@ -69,7 +70,8 @@ def build_user_layer(db: Database, *, user_id: int) -> UserLayer:
         )
 
     session_count = db.execute(
-        "SELECT COUNT(*) FROM sessions WHERE user_id = ?", [user_id]
+        f"SELECT COUNT(*) FROM sessions WHERE user_id = ?{current_sessions_clause(db)}",
+        [user_id],
     ).fetchone()[0]
 
     species_counter: Counter[str] = Counter()
@@ -227,9 +229,7 @@ _INSIGHT_SQL = """
 """
 
 
-def build_species_history(
-    db: Database, species: str, *, user_id: int
-) -> SpeciesHistory:
+def build_species_history(db: Database, species: str, *, user_id: int) -> SpeciesHistory:
     """What this angler has actually done with one species.
 
     This used to live inline in the coaching service, which assembled its own
@@ -238,9 +238,7 @@ def build_species_history(
     arriving as anonymous sentences.
     """
     if "stops" not in db.table_names():
-        return SpeciesHistory(
-            species=species, empty_reason=EmptyReason.USER_NEVER_FISHED_HERE
-        )
+        return SpeciesHistory(species=species, empty_reason=EmptyReason.USER_NEVER_FISHED_HERE)
 
     rows = list(db.execute(_SPECIES_STOP_SQL, [user_id]).fetchall())
     target = species.lower()

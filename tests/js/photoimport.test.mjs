@@ -44,7 +44,7 @@ function fakeApi({ items = [fish(1)], failUploads = [], startError = null } = {}
     uploadImportPhoto: async (id, file) => { calls.push(['upload', file.name]); if (failUploads.includes(file.name)) throw new Error('bad photo'); return items[0]; },
     photoImport: async () => { calls.push(['get']); return { items, species_options: ['Creek Chub', 'Rainbow Darter'] }; },
     commitPhotoImport: async (id, decisions) => { calls.push(['commit', decisions]); return { saved: decisions.filter((d) => d.mine).length, species: ['Rainbow Darter'], unidentified: 0 }; },
-    cancelPhotoImport: async () => { calls.push(['cancel']); return { status: 'cancelled' }; },
+    cancelPhotoImport: async (id, o) => { calls.push(['cancel', id, o]); return { status: 'cancelled' }; },
     photo: async () => { throw new Error('no blob in tests'); },
   };
   return api;
@@ -185,4 +185,29 @@ test('a failure never traps the person: there is always a way out', async () => 
   assert.match(f.el.textContent, /could not be added/);
   btn(f, 'Continue').fire('click');
   assert.deepEqual(done, [{ saved: 0 }]);
+});
+
+test('closing the window on the review screen asks the server to remove the batch, once', async () => {
+  const api = fakeApi();
+  const { f, done } = await chosen(api);
+  f.abandon();
+  f.abandon();
+  const cancels = api.calls.filter((c) => c[0] === 'cancel');
+  assert.deepEqual(cancels, [['cancel', 7, { keepalive: true }]]);
+  assert.equal(api.calls.some((c) => c[0] === 'commit'), false);
+  assert.deepEqual(done, []);
+});
+
+test('closing before any photo was chosen, or after saving, sends no cancel', async () => {
+  const idle = fakeApi();
+  renderPhotoImport(idle, {}).abandon();
+  assert.equal(idle.calls.length, 0);
+
+  const api = fakeApi();
+  const { f } = await chosen(api);
+  pick(radio(f, 'mine-1', 'yes'));
+  btnLike(f, /^Save 1/).fire('click');
+  await tick();
+  f.abandon();
+  assert.equal(api.calls.some((c) => c[0] === 'cancel'), false);
 });

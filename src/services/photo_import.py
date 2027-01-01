@@ -368,7 +368,7 @@ def commit_batch(db: Database, user_id: int, batch_id: int, decisions: object) -
         if item["state"] == "review" and item["id"] not in {a["item"]["id"] for a in accepted}:
             _delete_file(item["photo_path"])
 
-    # Once for the whole batch, never per photo. The historical session adds nothing to it.
+    # Once for the whole batch, never per photo. Import sessions stay out of the layer's counts.
     try:
         from src.services.context import recompute_user_layer
 

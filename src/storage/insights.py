@@ -176,9 +176,10 @@ def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     R = 6371
     dlat = math.radians(lat2 - lat1)
     dlng = math.radians(lng2 - lng1)
-    a = (math.sin(dlat / 2) ** 2
-         + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2))
-         * math.sin(dlng / 2) ** 2)
+    a = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlng / 2) ** 2
+    )
     return R * 2 * math.asin(math.sqrt(a))
 
 
@@ -211,9 +212,11 @@ def check_conflicts(
             # No location on stored insight → treat as general, always include
 
         if condition_season and insight.condition_season:
-            if (insight.condition_season != condition_season
-                    and insight.condition_season != "any"
-                    and condition_season != "any"):
+            if (
+                insight.condition_season != condition_season
+                and insight.condition_season != "any"
+                and condition_season != "any"
+            ):
                 continue
 
         conflicts.append(insight)
@@ -237,24 +240,26 @@ def check_conflicts_for_agent(
     if not conflicts:
         return json.dumps({"conflicts": [], "safe_to_recommend": True})
 
-    return json.dumps({
-        "conflicts": [
-            {
-                "id": c.id,
-                "condition_type": c.condition_type,
-                "condition_context": c.condition_context,
-                "recommendation": c.recommendation,
-                "conclusion": c.conclusion[:300],
-                "confidence": c.confidence,
-                "user_verified": c.user_verified,
-                "location_name": c.location_name,
-                "condition_season": c.condition_season,
-            }
-            for c in conflicts
-        ],
-        "safe_to_recommend": False,
-        "note": (
-            f"Found {len(conflicts)} existing insight(s) for {species} "
-            "at or near this location/season. Review before making new recommendations."
-        ),
-    })
+    return json.dumps(
+        {
+            "conflicts": [
+                {
+                    "id": c.id,
+                    "condition_type": c.condition_type,
+                    "condition_context": c.condition_context,
+                    "recommendation": c.recommendation,
+                    "conclusion": c.conclusion[:300],
+                    "confidence": c.confidence,
+                    "user_verified": c.user_verified,
+                    "location_name": c.location_name,
+                    "condition_season": c.condition_season,
+                }
+                for c in conflicts
+            ],
+            "safe_to_recommend": False,
+            "note": (
+                f"Found {len(conflicts)} existing insight(s) for {species} "
+                "at or near this location/season. Review before making new recommendations."
+            ),
+        }
+    )

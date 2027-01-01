@@ -4,7 +4,7 @@
 // picks the photos; nothing here promises more than that.
 //
 // The suggestions are only suggestions. Nothing is saved until the person has said, photo by
-// photo, "this was my catch", and pressed the save button. Cancelling saves nothing.
+// photo, "this was my catch", and pressed the save button. Cancelling or closing saves nothing.
 
 import { h, clear, fill } from './util.js';
 
@@ -45,6 +45,7 @@ export function renderPhotoImport(api, { onDone, pickFiles = pickPhotos } = {}) 
   let batchSpecies = [];
   let controller = null;
   let cancelled = false;
+  let open = false;
   const urls = [];
 
   function message(title, body, actions) {
@@ -97,6 +98,7 @@ export function renderPhotoImport(api, { onDone, pickFiles = pickPhotos } = {}) 
     let failed = 0;
     try {
       batch = (await api.startPhotoImport(opts)).batch_id;
+      open = true;
       for (let i = 0; i < chosen.length && !cancelled; i += 1) {
         status.textContent = `Adding photo ${i + 1} of ${chosen.length}…`;
         try {
@@ -123,10 +125,24 @@ export function renderPhotoImport(api, { onDone, pickFiles = pickPhotos } = {}) 
     review(shown, { ...opts, failed });
   }
 
+  // Leaving by any route (Escape, Close, a closing tab) asks the server to remove this
+  // batch's copies. It is best effort: if the browser cannot send it, the copies stay on the
+  // server until the operator removes them.
+  function abandon() {
+    if (!open) return;
+    open = false;
+    cancelled = true;
+    if (controller) controller.abort();
+    if (batch == null) return;
+    try { Promise.resolve(api.cancelPhotoImport(batch, { keepalive: true })).catch(() => {}); } catch (e) { /* best effort */ }
+  }
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('pagehide', abandon);
+
   async function cancel() {
     cancelled = true;
     if (controller) controller.abort();
-    try { if (batch != null) await api.cancelPhotoImport(batch); } catch (e) { /* the server drops an abandoned import's copies; nothing was saved either way */ }
+    try { if (batch != null) await api.cancelPhotoImport(batch); } catch (e) { /* the server keeps nothing saved; a copy it could not remove stays until the operator removes it */ }
+    open = false;
     message('Nothing was saved', 'The photos you chose were removed from FishDex.', [leave()]);
   }
 
@@ -169,6 +185,7 @@ export function renderPhotoImport(api, { onDone, pickFiles = pickPhotos } = {}) 
       save.disabled = true; error.textContent = '';
       try {
         const r = await api.commitPhotoImport(batch, decisions);
+        open = false;
         done(r);
       } catch (e) { error.textContent = e.message; sync(); }
     });
@@ -177,7 +194,7 @@ export function renderPhotoImport(api, { onDone, pickFiles = pickPhotos } = {}) 
     if (opts.failed) notes.push(`${opts.failed} ${opts.failed === 1 ? 'photo' : 'photos'} could not be read.`);
     fill(el,
       h('h3', { class: 'qprompt', tabindex: -1 }, 'Was each one your catch?'),
-      h('p', { class: 'muted' }, 'Say yes only for fish you caught. Check or correct the species. Nothing is saved until you press Save. A photo you do not answer is not kept.'),
+      h('p', { class: 'muted' }, 'Say yes only for fish you caught. Check or correct the species. Nothing is saved until you press Save. A photo you do not answer is not kept. Cancelling or closing this window removes the photos you chose.'),
       notes.length ? h('p', { class: 'muted small' }, notes.join(' ')) : null,
       list, showButton, error,
       h('div', { class: 'qnav' }, h('button', { type: 'button', class: 'btn', onclick: () => cancel() }, 'Cancel import'), save));
@@ -242,5 +259,5 @@ export function renderPhotoImport(api, { onDone, pickFiles = pickPhotos } = {}) 
   }
 
   offer();
-  return { el };
+  return { el, abandon };
 }

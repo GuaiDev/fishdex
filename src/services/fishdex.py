@@ -79,9 +79,7 @@ def get_fishdex_data(db: Database, user_id: int, jurisdiction: str = "CA-ON") ->
         display_name = canonical_names.get(scientific_name) or common_name_key.title()
 
         imported = [r for r in rows if r.get("session_id") in imported_sessions]
-        import_dates = sorted(
-            r["capture_date"] for r in imported if r.get("capture_date")
-        )
+        import_dates = sorted(r["capture_date"] for r in imported if r.get("capture_date"))
         photo_rows = [r for r in rows if r.get("photo_url")]
         representative_photo_url = photo_rows[-1]["photo_url"] if photo_rows else None
 

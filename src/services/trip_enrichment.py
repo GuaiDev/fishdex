@@ -11,6 +11,7 @@ from sqlite_utils import Database
 
 from src import llm
 from src.models.behavioral_insight import BehavioralInsight
+from src.storage.angler_profile import current_sessions_clause
 from src.storage.insights import (
     _haversine_km,
     _row_to_insight,
@@ -566,7 +567,8 @@ def detect_proactive_patterns(
     """
     try:
         session_count = db.execute(
-            "SELECT COUNT(*) FROM sessions WHERE user_id = ?", [user_id]
+            f"SELECT COUNT(*) FROM sessions WHERE user_id = ?{current_sessions_clause(db)}",
+            [user_id],
         ).fetchone()[0]
     except Exception:
         return None
