@@ -10,6 +10,7 @@ import { initAccount } from './account.js';
 import { initLog } from './log.js';
 import { initDex } from './dex.js';
 import { renderQuestionnaire } from './onboard.js';
+import { renderPhotoImport } from './photoimport.js';
 import { initTrips } from './trips.js';
 import { initFeedback } from './feedback.js';
 
@@ -138,14 +139,26 @@ function showOnboarding(dlg, err, { apiBase, code, username, questions }) {
     onSubmit: async (answers, { presented_order }) => {
       const r = await api.signup(apiBase, code, username, answers, presented_order);
       api.saveConn({ base: apiBase, token: r.token });
-      dlg.close();
-      location.reload();
+      showPhotoOffer(dlg);
     },
   });
   clear(dlg).append(h('div', { class: 'connect-form onboarding' },
     h('p', { class: 'kicker' }, 'FishDex'), h('h2', null, 'A few questions first'),
     h('p', { class: 'muted' }, 'It takes about a minute. There is no wrong answer, and "Not sure" is always fine.'),
     flow.el, privacyNote(apiBase), err));
+}
+
+// After the account exists: the optional offer to start the collection from photos. The
+// account is already made and signed in, so nothing here can block signup. Leaving by any
+// route, including Escape, reloads into the signed-in app.
+function showPhotoOffer(dlg) {
+  dlg.addEventListener('close', () => location.reload(), { once: true });
+  try {
+    const flow = renderPhotoImport(api, { onDone: () => dlg.close() });
+    clear(dlg).append(h('div', { class: 'connect-form onboarding' }, h('p', { class: 'kicker' }, 'FishDex'), flow.el));
+  } catch (e) {
+    dlg.close();
+  }
 }
 
 // A token that came in through a link: show whose account it is and save only on confirm.

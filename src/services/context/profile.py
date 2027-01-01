@@ -337,11 +337,17 @@ def _sessions(db: Database, user_id: int) -> list[_Session]:
                 "SELECT stop_id, pin_id FROM pin_links WHERE user_id = ?", [user_id]
             ).fetchall()
         )
+    # Photo imports are historical evidence, not how this angler fishes now.
+    current = (
+        " AND s.origin IS NOT 'photo_import'"
+        if "origin" in {c.name for c in db["sessions"].columns}
+        else ""
+    )
     rows = db.execute(
         "SELECT s.id, s.date, s.date_approx, s.created_at, st.id, st.lat, st.lng, "
         "       st.ohn_segment_id, COALESCE(st.location_name, st.location_text) "
         "FROM sessions s JOIN stops st ON st.session_id = s.id "
-        "WHERE s.user_id = ? AND st.user_id = ? ORDER BY s.id, st.id",
+        f"WHERE s.user_id = ? AND st.user_id = ?{current} ORDER BY s.id, st.id",
         [user_id, user_id],
     ).fetchall()
     by_id: dict[int, _Session] = {}

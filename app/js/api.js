@@ -199,3 +199,19 @@ export const linkStop = (pinId, stopId) =>
   request(`/pins/${pinId}/links`, { method: 'POST', body: { stop_id: stopId } });
 export const unlinkStop = (pinId, stopId) =>
   request(`/pins/${pinId}/links/${stopId}`, { method: 'DELETE' });
+
+// ── Start a collection from photos the person chose. One photo per request. ──
+export const startPhotoImport = ({ useAi, useLocation }) =>
+  request('/photo-import/batches', { method: 'POST', body: { agreed: true, use_ai: !!useAi, use_location: !!useLocation } });
+
+export function uploadImportPhoto(batchId, file, signal) {
+  const form = new FormData();
+  form.append('photo', file, file.name || 'photo.jpg');
+  return request(`/photo-import/batches/${encodeURIComponent(batchId)}/photos`, { method: 'POST', form, signal });
+}
+
+export const photoImport = (batchId) => request(`/photo-import/batches/${encodeURIComponent(batchId)}`);
+export const commitPhotoImport = (batchId, decisions) =>
+  request(`/photo-import/batches/${encodeURIComponent(batchId)}/commit`, { method: 'POST', body: { decisions } });
+export const cancelPhotoImport = (batchId) =>
+  request(`/photo-import/batches/${encodeURIComponent(batchId)}/cancel`, { method: 'POST' });

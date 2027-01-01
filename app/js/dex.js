@@ -77,6 +77,11 @@ export function initDex(root, { goto }) {
         list.append(h('li', { class: `dex-card ${isCaught ? 'caught' : 'uncaught'}` }, img,
           h('h4', null, s.commonName), h('p', { class: 'sci small' }, s.scientificName || ''),
           h('p', { class: 'small' }, isCaught ? `Caught · ${s.count} logged catches` : 'Not caught yet'),
+          // Imported photos are history: say so, and never call one a first-ever catch.
+          isCaught && s.firstPhotographedInImport && h('p', { class: 'small' },
+            `First photographed in your imported records${s.firstImportedDate ? ` · ${s.firstImportedDate}` : ''}`),
+          isCaught && !s.firstPhotographedInImport && s.importedCount > 0 && h('p', { class: 'small muted' },
+            `${s.importedCount} from imported photos`),
           isCaught && h('p', { class: 'small' }, s.personalBestLength != null
             ? `Personal best: ${Number((s.personalBestLength * 2.54).toFixed(1))} cm`
             : 'Personal best: no length recorded'), credit));

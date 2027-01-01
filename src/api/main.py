@@ -398,6 +398,7 @@ def get_photo(name: str, user: UserContext = Depends(get_user_context)):
     """Serve a catch photo only to the catch's owner."""
     from src.services.photo_storage import PHOTOS_DIR
     from src.storage.database import get_db
+    from src.storage.photo_import import import_photo_paths
 
     root = PHOTOS_DIR.resolve()
     path = (root / name).resolve()
@@ -415,6 +416,9 @@ def get_photo(name: str, user: UserContext = Depends(get_user_context)):
                 "WHERE user_id = ? AND photo_url = ? AND photo_path IS NOT NULL",
                 [user.user_id, f"/photos/{name}"],
             )
+        ) or any(
+            Path(p).resolve() == path
+            for p in import_photo_paths(db, user.user_id, f"/photos/{name}")
         )
     finally:
         db.conn.close()
@@ -1249,7 +1253,7 @@ def get_sessions(request: Request, user: UserContext = Depends(get_user_context)
             LEFT JOIN stops st ON st.session_id = s.id
             LEFT JOIN json_each(st.species_caught) je ON 1=1
             LEFT JOIN session_conditions sc ON sc.session_id = s.id
-            WHERE s.user_id = ?
+            WHERE s.user_id = ? AND s.origin IS NOT 'photo_import'
             GROUP BY s.id
             ORDER BY s.id DESC
             LIMIT 50
@@ -1426,6 +1430,92 @@ def get_fishdex(request: Request, user: UserContext = Depends(get_user_context))
         return get_fishdex_data(db, user.user_id, jurisdiction=jurisdiction)
     except Exception as e:
         raise _internal_error(request, e) from e
+
+
+# --- Start a collection from photos the angler chooses ---
+#
+# One photo per request, so the six-photo trip limit and the request-size caps stay as
+# they are. Nothing becomes a catch until POST .../commit; cancel removes every copy.
+
+
+def _photo_import_region(db, user: UserContext) -> str:
+    stored = get_user_home(db, user.user_id)
+    return (stored[1] if stored else None) or default_jurisdiction()
+
+
+@app.post("/photo-import/batches", status_code=201)
+def start_photo_import(body: dict, user: UserContext = Depends(get_user_context)):
+    """Open an import. Body: {"agreed": true, "use_ai": bool, "use_location": bool}.
+
+    agreed records that the angler saw the disclosure: chosen photos are sent to this
+    server and, if use_ai, to an AI service. use_location (default false) lets the
+    server read GPS from the chosen photos; nothing is read without it.
+    """
+    from src.services.photo_import import start_batch
+    from src.storage.database import get_db
+
+    if body.get("agreed") is not True:
+        raise HTTPException(status_code=400, detail="The disclosure must be agreed to first.")
+    db = get_db()
+    return start_batch(
+        db,
+        user.user_id,
+        use_ai=body.get("use_ai") is True,
+        use_location=body.get("use_location") is True,
+        jurisdiction=_photo_import_region(db, user),
+    )
+
+
+@app.post("/photo-import/batches/{batch_id}/photos")
+def add_photo_import_photo(
+    request: Request,
+    batch_id: int,
+    photo: UploadFile = File(...),
+    user: UserContext = Depends(get_user_context),
+):
+    """Add one chosen photo; returns its review item (suggestion, date, duplicate flag)."""
+    from src.services.photo_import import add_photo
+    from src.storage.database import get_db
+
+    def reserve() -> str | None:
+        try:
+            _reserve_model_spend(user, cost=PHOTO_COST)
+        except HTTPException as e:
+            return f"{e.detail} Name the species yourself."
+        return None
+
+    try:
+        return add_photo(get_db(), user.user_id, batch_id, photo, reserve=reserve)
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise _internal_error(request, e) from e
+
+
+@app.get("/photo-import/batches/{batch_id}")
+def get_photo_import(batch_id: int, user: UserContext = Depends(get_user_context)):
+    from src.services.photo_import import batch_json
+    from src.storage.database import get_db
+
+    return batch_json(get_db(), user.user_id, batch_id)
+
+
+@app.post("/photo-import/batches/{batch_id}/commit")
+def commit_photo_import(batch_id: int, body: dict, user: UserContext = Depends(get_user_context)):
+    """Save the photos the angler said were theirs. Body: {"decisions": [{item_id, mine,
+    species?, date?, keep_location?}]}. Anything not accepted is removed."""
+    from src.services.photo_import import commit_batch
+    from src.storage.database import get_db
+
+    return commit_batch(get_db(), user.user_id, batch_id, body.get("decisions"))
+
+
+@app.post("/photo-import/batches/{batch_id}/cancel")
+def cancel_photo_import(batch_id: int, user: UserContext = Depends(get_user_context)):
+    from src.services.photo_import import cancel_batch
+    from src.storage.database import get_db
+
+    return cancel_batch(get_db(), user.user_id, batch_id)
 
 
 @app.get("/catches/pending")

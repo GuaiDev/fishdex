@@ -29,6 +29,14 @@ def get_fishdex_data(db: Database, user_id: int, jurisdiction: str = "CA-ON") ->
     # and /catches/{id}/confirm-species) — the collection screen must never
     # present an unconfirmed guess as a caught species.
     catches = get_all_catches_for_user(db, user_id, confirmed_only=True)
+    # Catches that came from imported photos are historical evidence: they fill the
+    # collection but are never "new today", and the copy says where they came from.
+    imported_sessions = {
+        r[0]
+        for r in db.execute(
+            "SELECT id FROM sessions WHERE user_id = ? AND origin = 'photo_import'", [user_id]
+        ).fetchall()
+    }
 
     # Canonical display names from the regional pool (e.g. "Smallmouth Bass"),
     # keyed by scientific name, so a caught species that's also in the pool
@@ -70,6 +78,10 @@ def get_fishdex_data(db: Database, user_id: int, jurisdiction: str = "CA-ON") ->
 
         display_name = canonical_names.get(scientific_name) or common_name_key.title()
 
+        imported = [r for r in rows if r.get("session_id") in imported_sessions]
+        import_dates = sorted(
+            r["capture_date"] for r in imported if r.get("capture_date")
+        )
         photo_rows = [r for r in rows if r.get("photo_url")]
         representative_photo_url = photo_rows[-1]["photo_url"] if photo_rows else None
 
@@ -116,7 +128,12 @@ def get_fishdex_data(db: Database, user_id: int, jurisdiction: str = "CA-ON") ->
                 # finds per the handoff's "until acknowledged" language — a
                 # species caught exactly once is used as an honest proxy for
                 # "newly added to the dex" instead of inventing dismissal state.
-                "isNewFind": len(rows) == 1,
+                "isNewFind": len(rows) == 1 and not imported,
+                # Honest provenance: "first photographed in your imported records", never
+                # "first-ever catch". Date is whatever the record knows, at its own precision.
+                "importedCount": len(imported),
+                "firstPhotographedInImport": bool(imported) and len(imported) == len(rows),
+                "firstImportedDate": import_dates[0] if import_dates else None,
                 "representativePhotoUrl": representative_photo_url,
                 "image": image_payload(images.get(scientific_name or "")),
             }

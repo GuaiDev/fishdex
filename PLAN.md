@@ -552,3 +552,4 @@ Run on the hosted app from a phone on cellular, with a fresh invite code. Record
 | 2026-12-30 | P6.3 | in progress | https://github.com/GuaiDev/fishdex/pull/111; Public privacy page and Account/connect links verified; no explicit captain text approval found in the merged PR discussion. |
 | 2026-12-30 | P5.6 | done | https://github.com/GuaiDev/fishdex/pull/126; Duffins, Niagara/One Mile and Welland/Lyons junction fixtures present on master; merged checks passed. |
 | 2026-12-30 | P6.4 | in progress | https://github.com/GuaiDev/fishdex/pull/124; Runbook merged; live end-to-end run pending the Fly host. |
+| 2027-01-01 | Photo import | in progress | Optional choose-photos import after signup (`/photo-import/batches`, `docs/photo-import-api.md`); branch `fm/fishdex-beta-photo-import`, pending validation handoff. Quota and retention numbers deliberately not set. |
