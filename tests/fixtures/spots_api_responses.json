@@ -294,6 +294,18 @@
               "one": "hump",
               "many": "humps"
             },
+            "pier": {
+              "one": "pier",
+              "many": "piers"
+            },
+            "breakwater": {
+              "one": "breakwater",
+              "many": "breakwaters"
+            },
+            "harbour": {
+              "one": "harbour",
+              "many": "harbours"
+            },
             "weed_report": {
               "one": "weed edge you reported",
               "many": "weed edges you reported"
