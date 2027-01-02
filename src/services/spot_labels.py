@@ -358,6 +358,9 @@ SECTION_COUNT_PHRASES: dict[str, tuple[str, str]] = {
     "peninsula": ("peninsula", "peninsulas"),
     "drop_off": ("drop-off", "drop-offs"),
     "hump": ("hump", "humps"),
+    "pier": ("pier", "piers"),
+    "breakwater": ("breakwater", "breakwaters"),
+    "harbour": ("harbour", "harbours"),
     "weed_report": ("weed edge you reported", "weed edges you reported"),
 }
 # Shown when a section has nothing counted in it.

@@ -393,6 +393,17 @@ def test_the_summary_is_the_counts_in_words(built):
     )
 
 
+def test_every_kind_a_section_counts_has_a_phrase():
+    # A kind with no phrase is a KeyError in section_summary, which is a 500 on the whole map.
+    for kind in (*words.KIND_ORDER, *words.FEATURE_KIND_ORDER):
+        assert kind in words.SECTION_COUNT_PHRASES, kind
+    counts = dict.fromkeys(words.FEATURE_KIND_ORDER, 2)
+    assert words.section_summary({}, counts, 0)
+    assert words.section_summary({}, {"pier": 1, "breakwater": 1, "harbour": 1}, 0) == (
+        "1 pier, 1 breakwater, 1 harbour"
+    )
+
+
 def test_a_river_section_drawn_across_the_view_is_in_it_and_one_that_only_shares_its_box_is_not(
     built,
 ):
@@ -880,3 +891,14 @@ def test_the_api_fixture_still_matches_the_labels_and_the_pins_it_opens():
             )
     # The examples the docs show: a spot, a shoreline feature and the caller's weed edge.
     assert seen_pins == {"spot", "feature", "weed_report"}
+
+
+@pytest.mark.parametrize("kind", ["pier", "breakwater", "harbour"])
+def test_sections_load_when_a_lake_has_a_shoreline_structure(api, kind):
+    structure = feature(kind, 1, pt(-78.05, 44.10), "osm_feature")
+    replace_spots(api.db, JURISDICTION, all_spots(), bodies(), [*features(), structure])
+    listing = api.get(api.ann, "/map/sections")
+    assert listing.status_code == 200
+    lake = by_id(listing.json())["lake:rice-lake"]
+    assert words.SECTION_COUNT_PHRASES[kind][0] in lake["properties"]["summary"]
+    assert api.get(api.ann, "/map/sections/lake:rice-lake").status_code == 200
